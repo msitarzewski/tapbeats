@@ -51,6 +51,8 @@ export interface SerializedSession {
   // Timeline
   readonly trackConfigs: TrackConfig[];
   readonly masterVolume: number;
+  /** Whether quantizedHits match the clusters above. Absent in sessions saved by v1.0.0. */
+  readonly quantizationCurrent?: boolean;
 }
 
 export interface AudioBlobEntry {

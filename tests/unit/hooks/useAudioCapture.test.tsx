@@ -102,5 +102,10 @@ describe('useAudioCapture', () => {
 
     // After unmount, the track should have been stopped (via dispose)
     expect(mockMedia.track.stop).toHaveBeenCalled();
+
+    // The recorded audio must outlive the record screen so the session can be saved
+    const rawAudio = useRecordingStore.getState()._rawAudioBuffer;
+    rawAudio?.write(new Float32Array([0.5]));
+    expect(rawAudio?.toArray()).toHaveLength(1);
   });
 });

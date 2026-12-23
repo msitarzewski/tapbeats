@@ -5,6 +5,7 @@ import { Button } from '@/components/shared/Button';
 import { Icon } from '@/components/shared/Icon';
 import { Modal } from '@/components/shared/Modal';
 import { clearAllData } from '@/state/persistence/db';
+import { resetWorkingStores } from '@/state/persistence/serialization';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSettingsStore } from '@/state/settingsStore';
 import type { SensitivityLevel } from '@/types/audio';
@@ -44,6 +45,7 @@ export function SettingsScreen() {
 
   const handleClearAll = () => {
     void clearAllData().then(() => {
+      resetWorkingStores();
       useSessionStore.getState().setSessions([]);
       useSessionStore.getState().setCurrentSession(null, 'Untitled Beat');
       setShowClearConfirm(false);

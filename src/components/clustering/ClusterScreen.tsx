@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PlaybackEngine } from '@/audio/playback/PlaybackEngine';
 import { suggestInstruments } from '@/audio/playback/smartDefaults';
 import { Icon } from '@/components/shared/Icon';
+import { useAutoSave } from '@/hooks/useAutoSave';
 import { useClusterPlayback } from '@/hooks/useClusterPlayback';
 import { useClusterStore } from '@/state/clusterStore';
 import { useRecordingStore } from '@/state/recordingStore';
@@ -28,6 +29,7 @@ export function ClusterScreen() {
   const onsets = useRecordingStore((s) => s._onsets);
 
   const { playingClusterId, play, stop } = useClusterPlayback();
+  useAutoSave();
 
   const [mode, setMode] = useState<InteractionMode>('default');
   const [mergeSelection, setMergeSelection] = useState<number[]>([]);

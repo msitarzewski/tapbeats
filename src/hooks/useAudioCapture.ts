@@ -149,9 +149,8 @@ export function useAudioCapture() {
       if (captureRef.current !== null) {
         captureRef.current.dispose();
       }
-      if (ringBufferRef.current !== null) {
-        ringBufferRef.current.dispose();
-      }
+      // recordingStore owns the ring buffer now; saving the session still needs it
+      ringBufferRef.current = null;
     };
   }, []);
 

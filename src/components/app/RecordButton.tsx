@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { PlaybackEngine } from '@/audio/playback/PlaybackEngine';
 import { Icon } from '@/components/shared/Icon';
+import { useRecordingStore } from '@/state/recordingStore';
 
 import styles from './RecordButton.module.css';
 
@@ -12,6 +13,11 @@ export function RecordButton() {
   const handleClick = useCallback(() => {
     // Warm up AudioContext within user gesture (required for iOS Safari)
     void PlaybackEngine.getInstance().warmUp();
+
+    // A finished take with no hits is never saved; clear it or /record skips to review
+    const { status, _onsets, reset } = useRecordingStore.getState();
+    if (status === 'complete' && _onsets.length === 0) reset();
+
     navigate('/record');
   }, [navigate]);
 

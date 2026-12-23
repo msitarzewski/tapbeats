@@ -82,6 +82,26 @@ export async function putSession(session: SerializedSession): Promise<void> {
   await wrapTransaction(tx);
 }
 
+/**
+ * Write a session and its audio in one transaction. Every request is queued and
+ * committed without waiting for events, so a save started on pagehide can finish.
+ */
+export async function putSessionWithAudio(
+  session: SerializedSession,
+  blobs: AudioBlobEntry[],
+): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction([SESSIONS_STORE, AUDIO_BLOBS_STORE], 'readwrite');
+  tx.objectStore(SESSIONS_STORE).put(session);
+  const audio = tx.objectStore(AUDIO_BLOBS_STORE);
+  for (const blob of blobs) {
+    audio.put(blob);
+  }
+  const done = wrapTransaction(tx);
+  tx.commit();
+  await done;
+}
+
 export async function getSession(id: string): Promise<SerializedSession | undefined> {
   const db = await openDatabase();
   const tx = db.transaction(SESSIONS_STORE, 'readonly');

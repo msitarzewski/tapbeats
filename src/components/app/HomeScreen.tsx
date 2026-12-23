@@ -6,13 +6,10 @@ import { OnboardingOverlay } from '@/components/onboarding/OnboardingOverlay';
 import { Button } from '@/components/shared/Button';
 import { Icon } from '@/components/shared/Icon';
 import { Modal } from '@/components/shared/Modal';
-import { useClusterStore } from '@/state/clusterStore';
+import { resetWorkingStores } from '@/state/persistence/serialization';
 import { SessionManager } from '@/state/persistence/SessionManager';
-import { useQuantizationStore } from '@/state/quantizationStore';
-import { useRecordingStore } from '@/state/recordingStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSettingsStore } from '@/state/settingsStore';
-import { useTimelineStore } from '@/state/timelineStore';
 
 import styles from './HomeScreen.module.css';
 import { InstallBanner } from './InstallBanner';
@@ -26,10 +23,7 @@ export function HomeScreen() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const handleNewSession = useCallback(() => {
-    useRecordingStore.getState().reset();
-    useClusterStore.getState().reset();
-    useQuantizationStore.getState().reset();
-    useTimelineStore.getState().reset();
+    resetWorkingStores();
     useSessionStore.getState().setCurrentSession(null, 'Untitled Beat');
     void PlaybackEngine.getInstance().warmUp();
     navigate('/record');

@@ -103,6 +103,7 @@ export function serializeSession(
     playbackMode: quantization.playbackMode,
     trackConfigs: timeline.trackConfigs.map((tc) => ({ ...tc })),
     masterVolume: timeline.masterVolume,
+    quantizationCurrent: quantization.isQuantizationCurrent(),
   };
 
   return { session, blobs };
@@ -143,16 +144,21 @@ export function deserializeRingBuffer(rawBlob: AudioBlobEntry): RingBuffer {
   return RingBuffer.fromArray(data, rawBlob.sampleRate);
 }
 
+/** Clear everything that belongs to the open session. */
+export function resetWorkingStores(): void {
+  useRecordingStore.getState().reset();
+  useClusterStore.getState().reset();
+  useQuantizationStore.getState().reset();
+  useTimelineStore.getState().reset();
+}
+
 /**
  * Restore all stores from a serialized session + audio blobs.
  * Order: reset all → recording → cluster → quantization → timeline
  */
 export function restoreStores(session: SerializedSession, blobs: AudioBlobEntry[]): void {
   // Reset all stores first
-  useRecordingStore.getState().reset();
-  useClusterStore.getState().reset();
-  useQuantizationStore.getState().reset();
-  useTimelineStore.getState().reset();
+  resetWorkingStores();
 
   // Organize blobs by type
   const snippetBlobs = new Map<string, AudioBlobEntry>();
@@ -171,7 +177,8 @@ export function restoreStores(session: SerializedSession, blobs: AudioBlobEntry[
   const ringBuffer = rawBlob !== null ? deserializeRingBuffer(rawBlob) : null;
 
   useRecordingStore.setState({
-    status: 'complete',
+    // 'complete' sends the record screen to review, a dead end when there are no hits
+    status: onsets.length > 0 ? 'complete' : 'idle',
     elapsedTime: session.metadata.durationMs / 1000,
     hitCount: onsets.length,
     peakLevel: 0,
@@ -215,6 +222,7 @@ export function restoreStores(session: SerializedSession, blobs: AudioBlobEntry[
   });
 
   // 3. Restore quantization store
+  const { assignments, instrumentAssignments } = useClusterStore.getState();
   useQuantizationStore.setState({
     bpm: session.bpm,
     bpmManualOverride: session.bpmManualOverride,
@@ -223,6 +231,8 @@ export function restoreStores(session: SerializedSession, blobs: AudioBlobEntry[
     swingAmount: session.swingAmount,
     quantizedHits: session.quantizedHits,
     playbackMode: session.playbackMode,
+    quantizedFrom:
+      session.quantizationCurrent === true ? { assignments, instrumentAssignments } : null,
   });
 
   // 4. Restore timeline store

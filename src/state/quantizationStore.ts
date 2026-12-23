@@ -6,6 +6,17 @@ import { useClusterStore } from '@/state/clusterStore';
 import { useRecordingStore } from '@/state/recordingStore';
 import type { BPMResult, GridResolution, PlaybackMode, QuantizedHit } from '@/types/quantization';
 
+/** Cluster data that quantizedHits were computed from */
+interface QuantizationSource {
+  readonly assignments: number[];
+  readonly instrumentAssignments: Record<number, string>;
+}
+
+function sameInstruments(a: Record<number, string>, b: Record<number, string>): boolean {
+  const keys = Object.keys(a).map(Number);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+}
+
 interface QuantizationStoreState {
   // State
   bpm: number;
@@ -16,9 +27,12 @@ interface QuantizationStoreState {
   swingAmount: number;
   quantizedHits: QuantizedHit[];
   playbackMode: PlaybackMode;
+  quantizedFrom: QuantizationSource | null;
 
   // Actions
   detectAndSetBpm: () => void;
+  isQuantizationCurrent: () => boolean;
+  ensureQuantized: () => void;
   setBpm: (bpm: number) => void;
   setGridResolution: (resolution: GridResolution) => void;
   setStrength: (strength: number) => void;
@@ -44,6 +58,7 @@ const INITIAL_STATE = {
   swingAmount: 0.5,
   quantizedHits: [] as QuantizedHit[],
   playbackMode: 'quantized' as PlaybackMode,
+  quantizedFrom: null as QuantizationSource | null,
 };
 
 export const useQuantizationStore = create<QuantizationStoreState>()((set, get) => ({
@@ -61,6 +76,25 @@ export const useQuantizationStore = create<QuantizationStoreState>()((set, get) 
     }
 
     get().recomputeQuantization();
+  },
+
+  isQuantizationCurrent: () => {
+    const { quantizedFrom } = get();
+    const { assignments, instrumentAssignments } = useClusterStore.getState();
+    return (
+      quantizedFrom !== null &&
+      quantizedFrom.assignments === assignments &&
+      sameInstruments(quantizedFrom.instrumentAssignments, instrumentAssignments)
+    );
+  },
+
+  // Quantize only when the clusters changed, so hand-edited hits survive reopening the timeline
+  ensureQuantized: () => {
+    if (!get().isQuantizationCurrent()) {
+      get().detectAndSetBpm();
+    } else if (get().bpmResult === null) {
+      set({ bpmResult: detectBpm(useRecordingStore.getState()._onsetTimestamps) });
+    }
   },
 
   setBpm: (bpm) => {
@@ -99,7 +133,7 @@ export const useQuantizationStore = create<QuantizationStoreState>()((set, get) 
       instrumentAssignments,
       config,
     );
-    set({ quantizedHits });
+    set({ quantizedHits, quantizedFrom: { assignments, instrumentAssignments } });
   },
 
   setQuantizedHits: (hits) => {

@@ -8,7 +8,9 @@ const LAST_SESSION_KEY = 'tapbeats-last-session';
 
 /** Persist the current session ID to localStorage whenever it changes. */
 function trackCurrentSession(): () => void {
-  return useSessionStore.subscribe((s) => {
+  return useSessionStore.subscribe((s, prev) => {
+    // Other updates (e.g. the session list loading at startup) must not clear the saved ID
+    if (s.currentSessionId === prev.currentSessionId) return;
     if (s.currentSessionId !== null) {
       localStorage.setItem(LAST_SESSION_KEY, s.currentSessionId);
     } else {
