@@ -183,3 +183,11 @@
 **Alternatives**: Manual sample mixing in Float32Array (rejected: would need to reimplement gain/mixing math, error-prone, no resampling support); Record real-time output via MediaRecorder (rejected: real-time speed, can't export faster than playback).
 **Consequences**: (+) Faithful reproduction of playback, reuses browser's audio mixing, handles sample rate conversion. (-) Requires creating a parallel audio graph, can't show real-time preview during export.
 **References**: `src/audio/export/renderMix.ts`, `src/audio/export/wavEncoder.ts`
+
+### 2026-12-23: Save sessions in one eagerly committed transaction
+**Status**: Approved
+**Context**: Saves used separate reads and writes. When the page closed partway through, the browser dropped the save.
+**Decision**: `putSessionWithAudio` queues the session and its audio in one transaction and calls `commit()` without waiting for events. `createdAt` comes from the in-memory session list, with a database read only as a fallback.
+**Alternatives**: Separate transactions, audio first (rejected: a production-build check lost the session on reload); a shorter debounce (rejected: narrows the gap without closing it).
+**Consequences**: (+) Session and audio can't be saved without each other; saves can finish while the page closes. (-) Every save rewrites all audio, which is slow for long recordings.
+**References**: `src/state/persistence/db.ts`, `tasks/2026-12/231226_session-persistence.md`

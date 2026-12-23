@@ -140,7 +140,7 @@ Seven independent **Zustand store slices**, each created with `create()`. No com
 
 **Restore order**: Reset all stores → recording (onsets + ring buffer from blobs) → cluster (setClustering + assignments) → quantization (hits + config) → timeline (track configs + volume). Order matters because `setClustering` clears `instrumentAssignments`.
 
-**SessionManager**: Orchestrates save/load/delete/rename operations. Auto-save via store subscriptions (cluster, quantization, timeline) with 2s debounce. Manages session list refresh and storage quota tracking.
+**SessionManager**: Orchestrates save/load/delete/rename operations. Auto-save via store subscriptions (cluster, quantization, timeline, session name) with 2s debounce; new recordings save at once, and pending changes save when the screen unmounts or the page is hidden. Session and audio are written in one eagerly committed transaction (`putSessionWithAudio`). `quantizationCurrent` records whether saved hits match the clusters, so reopening the timeline re-quantizes only when needed. Manages session list refresh and storage quota tracking.
 
 **Settings persistence**: `settingsStore` uses Zustand `persist` middleware with `createJSONStorage(() => localStorage)`. Separate from IndexedDB — simple key-value settings don't warrant async storage.
 

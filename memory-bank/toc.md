@@ -1,6 +1,6 @@
 # TapBeats Memory Bank -- Table of Contents
 
-> Last updated: 2026-03-13
+> Last updated: 2026-12-23
 
 ## Core Files
 
@@ -23,6 +23,8 @@
 | File | Purpose |
 |------|---------|
 | [tasks/2026-03/README.md](./tasks/2026-03/README.md) | March 2026 monthly summary |
+| [tasks/2026-12/README.md](./tasks/2026-12/README.md) | December 2026 monthly summary |
+| [tasks/2026-12/231226_session-persistence.md](./tasks/2026-12/231226_session-persistence.md) | Session persistence fix |
 
 ## Quick Navigation
 
