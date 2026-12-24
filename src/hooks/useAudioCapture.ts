@@ -41,11 +41,17 @@ export function useAudioCapture() {
       timerRef.current = null;
     }
 
-    if (captureRef.current !== null) {
-      captureRef.current.stop();
+    const capture = captureRef.current;
+    if (capture === null) {
+      setStatus('processing');
+      return;
     }
 
-    setStatus('processing');
+    // Processing reads the recorded taps once, so wait for the last one to land
+    capture.stop();
+    void capture.whenDrained().then(() => {
+      setStatus('processing');
+    });
   }, [setStatus]);
 
   const startRecording = useCallback(async () => {
@@ -99,6 +105,8 @@ export function useAudioCapture() {
 
     try {
       await capture.start();
+      // Refused, or the screen was left while the browser asked for permission
+      if (captureRef.current !== capture || capture.state !== 'active') return;
 
       // Start elapsed timer
       startTimeRef.current = Date.now();
@@ -148,6 +156,7 @@ export function useAudioCapture() {
       }
       if (captureRef.current !== null) {
         captureRef.current.dispose();
+        captureRef.current = null;
       }
       // recordingStore owns the ring buffer now; saving the session still needs it
       ringBufferRef.current = null;

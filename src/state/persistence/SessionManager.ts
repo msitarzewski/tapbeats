@@ -104,6 +104,16 @@ export class SessionManager {
     this.dirty = false;
   }
 
+  /**
+   * Clear the way for a new recording. A finished one is saved first, because it may only have
+   * been sorted so far, never opened in the timeline. Throws, changing nothing, if saving fails.
+   */
+  async startNewSession(): Promise<void> {
+    if (hasSessionContent()) await this.saveSession();
+    resetWorkingStores();
+    useSessionStore.getState().setCurrentSession(null, 'Untitled Beat');
+  }
+
   /** Delete a session and its audio blobs */
   async deleteSession(id: string): Promise<void> {
     await dbDeleteSession(id);

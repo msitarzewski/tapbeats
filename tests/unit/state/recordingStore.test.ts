@@ -160,11 +160,9 @@ describe('recordingStore', () => {
       useRecordingStore.getState().incrementHitCount();
       useRecordingStore.getState().updatePeakLevel(0.9);
       useRecordingStore.getState().updateAmplitudes([0.1, 0.5]);
-      useRecordingStore
-        .getState()
-        .setRawAudioBuffer({
-          capacity: 100,
-        } as unknown as import('@/audio/capture/RingBuffer').RingBuffer);
+      useRecordingStore.getState().setRawAudioBuffer({
+        capacity: 100,
+      } as unknown as import('@/audio/capture/RingBuffer').RingBuffer);
 
       useRecordingStore.getState().reset();
 

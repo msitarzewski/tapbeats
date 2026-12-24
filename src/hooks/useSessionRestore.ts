@@ -29,6 +29,7 @@ export function useSessionRestore(): { restoring: boolean } {
   });
 
   useEffect(() => {
+    let mounted = true;
     const unsub = trackCurrentSession();
     const manager = new SessionManager();
 
@@ -49,12 +50,15 @@ export function useSessionRestore(): { restoring: boolean } {
           localStorage.removeItem(LAST_SESSION_KEY);
         }
       }
-      setRestoring(false);
+      if (mounted) setRestoring(false);
     };
 
     void restore();
 
-    return unsub;
+    return () => {
+      mounted = false;
+      unsub();
+    };
   }, []);
 
   return { restoring };

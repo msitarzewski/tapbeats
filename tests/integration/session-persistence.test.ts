@@ -122,6 +122,32 @@ describe('session persistence', () => {
     expect(await manager.listSessions()).toHaveLength(0);
   });
 
+  it('saves a finished recording before making way for a new one', async () => {
+    recordTwoSounds();
+    await manager.startNewSession();
+
+    const saved = await manager.listSessions();
+    expect(saved).toHaveLength(1);
+    expect((await getSession(saved[0]?.id ?? ''))?.metadata.id).toBe(saved[0]?.id);
+    expect(useRecordingStore.getState().status).toBe('idle');
+    expect(useRecordingStore.getState()._onsets).toHaveLength(0);
+    expect(useSessionStore.getState().currentSessionId).toBeNull();
+  });
+
+  it('keeps a finished recording open when it cannot be saved', async () => {
+    recordTwoSounds();
+    vi.spyOn(manager, 'saveSession').mockRejectedValue(new Error('full'));
+
+    await expect(manager.startNewSession()).rejects.toThrow('full');
+    expect(useRecordingStore.getState().status).toBe('complete');
+    expect(useRecordingStore.getState()._onsets).toHaveLength(2);
+  });
+
+  it('starting afresh with nothing recorded saves nothing', async () => {
+    await manager.startNewSession();
+    expect(await manager.listSessions()).toHaveLength(0);
+  });
+
   it('reopens the last session on startup', async () => {
     await putSession(createMockSerializedSession('last'));
     localStorage.setItem('tapbeats-last-session', 'last');

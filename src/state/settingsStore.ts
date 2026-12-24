@@ -32,6 +32,7 @@ interface SettingsStoreState extends SettingsState {
   setDefaultGridResolution: (resolution: GridResolution) => void;
   setTheme: (theme: ThemeMode) => void;
   setDefaultSensitivity: (sensitivity: SensitivityLevel) => void;
+  setSoundDetail: (detail: number) => void;
   setHasSeenOnboarding: (seen: boolean) => void;
   dismissTip: (tipId: string) => void;
   resetTips: () => void;
@@ -80,6 +81,10 @@ export const useSettingsStore = create<SettingsStoreState>()(
 
       setDefaultSensitivity: (sensitivity) => {
         set({ defaultSensitivity: sensitivity });
+      },
+
+      setSoundDetail: (detail) => {
+        set({ soundDetail: Math.max(0, Math.min(1, detail)) });
       },
 
       setHasSeenOnboarding: (seen) => {

@@ -8,7 +8,7 @@ import { OnboardingStep } from './OnboardingStep';
 
 const STEPS = [
   {
-    title: 'Welcome to TapBeats',
+    title: 'Welcome to the Studio',
     description:
       'Turn finger taps into structured beats. Tap on any surface — your desk, a table, or even your laptop — and we will capture and transform it into music.',
   },

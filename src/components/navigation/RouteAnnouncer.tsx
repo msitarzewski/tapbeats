@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 const ROUTE_NAMES: Record<string, string> = {
-  '/': 'Home',
+  '/': 'Play',
+  '/studio': 'Studio',
   '/record': 'Record',
   '/review': 'Review',
   '/timeline': 'Timeline',

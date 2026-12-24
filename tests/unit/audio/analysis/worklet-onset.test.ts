@@ -1,5 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+import { SENSITIVITY_PRESETS } from '@/types/audio';
+import type { SensitivityParams } from '@/types/audio';
+
+import workletSource from '../../../../public/worklets/tap-processor.js?raw';
+import {
+  addNoise,
+  addScores,
+  createRng,
+  mixTaps,
+  OBJECTS,
+  precision,
+  recall,
+  scoreHits,
+} from '../listen/simulate';
+
+import type { ObjectName, Score, TapEvent } from '../listen/simulate';
+
 /**
  * Tests for the tap-processor.js AudioWorkletProcessor message protocol.
  * We mock AudioWorkletProcessor since it doesn't exist in Node.js.
@@ -225,6 +242,202 @@ describe('tap-processor worklet protocol', () => {
     const result = processor.process([]);
     expect(result).toBe(true);
   });
+});
+
+/**
+ * Regression: the real worklet used to cut the 210ms snippet at the moment of onset, so it
+ * returned ring-buffer contents from ~290ms earlier: the previous tap, or silence.
+ */
+describe('tap-processor.js onset snippets', () => {
+  const SAMPLE_RATE = 44100;
+
+  interface OnsetMessage {
+    type: 'onset';
+    timestamp: number;
+    strength: number;
+    snippet: Float32Array;
+  }
+
+  type RealTapProcessor = MockAudioWorkletProcessor & {
+    process: (inputs: Float32Array[][]) => boolean;
+  };
+
+  interface Tap {
+    readonly at: number;
+    readonly freq: number;
+  }
+
+  /** Decaying sines, one frequency per tap so each snippet shows whose audio it holds */
+  function renderTaps(taps: readonly Tap[], seconds: number): Float32Array {
+    const audio = new Float32Array(Math.round(seconds * SAMPLE_RATE));
+    for (const tap of taps) {
+      const start = Math.round(tap.at * SAMPLE_RATE);
+      for (let i = start; i < audio.length; i++) {
+        const t = (i - start) / SAMPLE_RATE;
+        audio[i] = audio[i]! + 0.8 * Math.exp(-t / 0.05) * Math.sin(2 * Math.PI * tap.freq * t);
+      }
+    }
+    return audio;
+  }
+
+  function runWorklet(
+    audio: Float32Array,
+    stopAt?: number,
+    params?: SensitivityParams,
+  ): { type: string }[] {
+    const registered: (new () => RealTapProcessor)[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    const load = new Function('AudioWorkletProcessor', 'registerProcessor', workletSource) as (
+      base: typeof MockAudioWorkletProcessor,
+      register: (name: string, processor: new () => RealTapProcessor) => void,
+    ) => void;
+    load(MockAudioWorkletProcessor, (_name, processor) => {
+      registered.push(processor);
+    });
+    const processor = new registered[0]!();
+    if (params !== undefined) {
+      const data = { type: 'updateSensitivity', params };
+      processor.port.onmessage!(new MessageEvent('message', { data }));
+    }
+    const end = stopAt === undefined ? audio.length : Math.round(stopAt * SAMPLE_RATE);
+    for (let i = 0; i + 128 <= end; i += 128) {
+      (globalThis as Record<string, unknown>).currentTime = i / SAMPLE_RATE;
+      processor.process([[audio.subarray(i, i + 128)]]);
+    }
+    if (stopAt !== undefined) {
+      processor.port.onmessage!(new MessageEvent('message', { data: { type: 'stop' } }));
+    }
+    return processor.port.postMessage.mock.calls.map((call) => call[0] as { type: string });
+  }
+
+  function onsets(messages: { type: string }[]): OnsetMessage[] {
+    return messages.filter((m): m is OnsetMessage => m.type === 'onset');
+  }
+
+  function dominantFreq(samples: Float32Array, candidates: readonly number[]): number {
+    const power = (freq: number): number => {
+      let re = 0;
+      let im = 0;
+      samples.forEach((s, i) => {
+        re += s * Math.cos((2 * Math.PI * freq * i) / SAMPLE_RATE);
+        im += s * Math.sin((2 * Math.PI * freq * i) / SAMPLE_RATE);
+      });
+      return re * re + im * im;
+    };
+    return candidates.reduce((best, f) => (power(f) > power(best) ? f : best));
+  }
+
+  const TAPS: readonly Tap[] = [
+    { at: 0.3, freq: 300 },
+    { at: 0.6, freq: 900 },
+    { at: 0.9, freq: 2100 },
+  ];
+  const FREQS = TAPS.map((t) => t.freq);
+
+  it('each snippet holds the audio of its own tap, not the previous one', () => {
+    const hits = onsets(runWorklet(renderTaps(TAPS, 1.4)));
+
+    expect(hits).toHaveLength(3);
+    hits.forEach((hit, i) => {
+      expect(hit.snippet).toHaveLength(9261);
+      expect(dominantFreq(hit.snippet, FREQS)).toBe(TAPS[i]!.freq);
+    });
+  });
+
+  it('snippet is the recorded audio from 10ms before to 200ms after the onset', () => {
+    const audio = renderTaps(TAPS, 1.4);
+    for (const hit of onsets(runWorklet(audio))) {
+      // timestamp is the start of the 128-sample block in which the onset was detected
+      const start = Math.round(hit.timestamp * SAMPLE_RATE) + 128 - 441;
+      expect(Array.from(hit.snippet)).toEqual(Array.from(audio.subarray(start, start + 9261)));
+    }
+  });
+
+  it('keeps onset order and tap times when taps overlap the 200ms wait', () => {
+    const roll = [0.3, 0.38, 0.46, 0.54].map((at, i) => ({ at, freq: 400 + 700 * i }));
+    const hits = onsets(runWorklet(renderTaps(roll, 1)));
+
+    expect(hits).toHaveLength(4);
+    hits.forEach((hit, i) => {
+      expect(Math.abs(hit.timestamp - roll[i]!.at)).toBeLessThan(0.02);
+    });
+  });
+
+  it('flushes a tap that is still ringing when stopped, then reports stopped', () => {
+    const messages = runWorklet(renderTaps(TAPS, 1.4), 0.96);
+    const hits = onsets(messages);
+
+    expect(hits).toHaveLength(3);
+    const last = hits[2]!.snippet;
+    expect(last).toHaveLength(9261);
+    expect(dominantFreq(last, FREQS)).toBe(2100);
+    // Nothing was recorded after the stop, so the rest is silence rather than stale audio
+    expect(last.subarray(5000).every((s) => s === 0)).toBe(true);
+    expect(messages.at(-1)).toEqual({ type: 'stopped' });
+  });
+
+  /**
+   * Regression: the beating ring of one tap used to count as further taps (63 taps on a desk
+   * and a mug gave 114 onsets at medium sensitivity, a lamp five per tap).
+   */
+  describe.each(Object.entries(SENSITIVITY_PRESETS))(
+    'one onset per tap, %s sensitivity',
+    (_level, params) => {
+      function score(taps: readonly TapEvent[], seconds: number, seed: number): Score {
+        const rng = createRng(seed);
+        const audio = mixTaps(taps, seconds, SAMPLE_RATE, rng);
+        addNoise(audio, 0.001, SAMPLE_RATE, rng);
+        const hits = onsets(runWorklet(audio, undefined, params)).map((hit) => ({
+          type: 'hit' as const,
+          id: 0,
+          time: hit.timestamp,
+          velocity: 1,
+          attack: new Float32Array(0),
+          postedAt: hit.timestamp,
+        }));
+        return scoreHits(taps, hits, 0.03);
+      }
+
+      const names = Object.keys(OBJECTS) as ObjectName[];
+
+      it.each(names)('%s', (object) => {
+        const taps = Array.from({ length: 24 }, (_, i) => ({
+          time: 0.4 + 0.3 * i,
+          velocity: 0.15 + 0.4 * ((i * 7) % 5) * 0.25,
+          object,
+        }));
+        const result = score(taps, 8, 3);
+        expect(result.extra).toBeLessThanOrEqual(1);
+        expect(recall(result)).toBeGreaterThan(0.95);
+      });
+
+      it('still hears fast rolls', () => {
+        const rolls = names.map((object, k) => {
+          const taps = Array.from({ length: 48 }, (_, i) => ({
+            time: 0.4 + 0.09 * i + 0.4 * Math.floor(i / 8),
+            velocity: 0.25 + 0.1 * (i % 3),
+            object,
+          }));
+          return score(taps, 8, 20 + k);
+        });
+        expect(precision(addScores(rolls))).toBeGreaterThan(0.99);
+        expect(recall(addScores(rolls))).toBeGreaterThan(0.95);
+      });
+
+      it('still hears a soft tap 150 ms after a loud one', () => {
+        const pairs = names.map((object, k) => {
+          const taps = Array.from({ length: 16 }, (_, i) => ({
+            time: 0.4 + 0.9 * Math.floor(i / 2) + 0.15 * (i % 2),
+            velocity: i % 2 === 0 ? 0.5 : 0.15,
+            object: i % 2 === 0 ? object : names[(k + i) % names.length]!,
+          }));
+          return score(taps, 8, 40 + k);
+        });
+        expect(precision(addScores(pairs))).toBeGreaterThan(0.95);
+        expect(recall(addScores(pairs))).toBeGreaterThan(0.93);
+      });
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

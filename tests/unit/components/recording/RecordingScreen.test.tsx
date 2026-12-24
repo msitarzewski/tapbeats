@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { createMockAudioWorkletNode, createMockMediaStream } from '../../../helpers/audioMocks';
@@ -73,6 +73,26 @@ describe('RecordingScreen', () => {
     });
 
     expect(container.innerHTML).not.toBe('');
+  });
+
+  it('offers a new recording instead of bouncing to the last one', async () => {
+    const { useRecordingStore } = await import('@/state/recordingStore');
+    useRecordingStore.setState({ status: 'complete' });
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/record']}>
+          <Routes>
+            <Route path="/record" element={<RecordingScreen />} />
+            <Route path="/review" element={<p>Old recording</p>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).not.toContain('Old recording');
+    expect(container.textContent).toContain('Got it');
+    useRecordingStore.getState().reset();
   });
 
   it('shows stop button when recording', async () => {

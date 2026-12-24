@@ -162,7 +162,7 @@ export function ClusterScreen() {
   }, [navigate, clusters, instrumentAssignments, setDefaultSuggestions]);
 
   const handleBack = useCallback(() => {
-    navigate('/');
+    navigate('/studio');
   }, [navigate]);
 
   const handleAssignInstrument = useCallback(

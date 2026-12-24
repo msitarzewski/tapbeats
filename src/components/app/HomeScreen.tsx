@@ -6,7 +6,6 @@ import { OnboardingOverlay } from '@/components/onboarding/OnboardingOverlay';
 import { Button } from '@/components/shared/Button';
 import { Icon } from '@/components/shared/Icon';
 import { Modal } from '@/components/shared/Modal';
-import { resetWorkingStores } from '@/state/persistence/serialization';
 import { SessionManager } from '@/state/persistence/SessionManager';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSettingsStore } from '@/state/settingsStore';
@@ -23,10 +22,16 @@ export function HomeScreen() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const handleNewSession = useCallback(() => {
-    resetWorkingStores();
-    useSessionStore.getState().setCurrentSession(null, 'Untitled Beat');
     void PlaybackEngine.getInstance().warmUp();
-    navigate('/record');
+    new SessionManager().startNewSession().then(
+      () => {
+        navigate('/record');
+      },
+      () => {
+        // The timeline still has the recording, and shows that it could not be saved
+        navigate('/timeline');
+      },
+    );
   }, [navigate]);
 
   useEffect(() => {
@@ -54,8 +59,8 @@ export function HomeScreen() {
 
   return (
     <div className={styles.container}>
-      <h1 className={styles.title}>TapBeats</h1>
-      <p className={styles.subtitle}>Tap any surface to create a beat</p>
+      <h1 className={styles.title}>Studio</h1>
+      <p className={styles.subtitle}>Record taps, sort them, and edit them on a timeline</p>
 
       <div className={styles.actions}>
         {sessions.length > 0 ? (

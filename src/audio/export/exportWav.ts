@@ -34,7 +34,7 @@ export async function exportWav(onProgress?: (progress: ExportProgress) => void)
   onProgress?.({ phase: 'complete', percent: 100 });
 }
 
-function triggerDownload(blob: Blob, filename: string): void {
+export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

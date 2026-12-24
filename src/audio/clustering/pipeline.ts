@@ -3,6 +3,7 @@
  * All functions are pure with no side effects.
  */
 
+import { createRandom } from '@/audio/band/random';
 import type { AudioFeatures, DetectedHit } from '@/types/audio';
 import type { ClusteringOutput } from '@/types/clustering';
 
@@ -50,6 +51,9 @@ export function featuresToVector(f: AudioFeatures): number[] {
  * 7. Cap at 12 clusters, auto-merging if needed
  */
 export function runClustering(hits: DetectedHit[]): ClusteringOutput {
+  // Repeatable: the same recording is always sorted the same way
+  const rng = createRandom(1, 'clustering');
+
   // Step 1: filter hits with non-null features
   const validHits: DetectedHit[] = [];
   for (const hit of hits) {
@@ -108,13 +112,13 @@ export function runClustering(hits: DetectedHit[]): ClusteringOutput {
   // Step 7: subsample for k-selection if >500 hits
   let kSelectionData: number[][];
   if (n > 500) {
-    kSelectionData = reservoirSample(normalized, 200);
+    kSelectionData = reservoirSample(normalized, 200, rng);
   } else {
     kSelectionData = normalized;
   }
 
   // Step 8: find optimal k
-  const optimal = selectOptimalK(kSelectionData, { maxK });
+  const optimal = selectOptimalK(kSelectionData, { maxK, rng });
 
   // Step 9: if silhouette < 0.25, return k=1
   if (optimal.silhouette < 0.25) {
@@ -122,7 +126,7 @@ export function runClustering(hits: DetectedHit[]): ClusteringOutput {
   }
 
   // Run full k-means on all data with the selected k
-  const result = kMeans(normalized, optimal.k);
+  const result = kMeans(normalized, optimal.k, { rng });
   let assignments = [...result.assignments];
   let centroids = [...result.centroids];
   let k = optimal.k;
@@ -196,7 +200,7 @@ function makeSingleClusterResult(
 }
 
 /** Reservoir sampling: select sampleSize elements uniformly at random. */
-function reservoirSample(data: number[][], sampleSize: number): number[][] {
+function reservoirSample(data: number[][], sampleSize: number, rng: () => number): number[][] {
   const n = data.length;
   if (n <= sampleSize) return [...data];
 
@@ -206,7 +210,7 @@ function reservoirSample(data: number[][], sampleSize: number): number[][] {
   }
 
   for (let i = sampleSize; i < n; i++) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     if (j < sampleSize) {
       sample[j] = data[i] ?? [];
     }

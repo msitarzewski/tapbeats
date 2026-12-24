@@ -1,6 +1,7 @@
 .toast {
   position: fixed;
-  bottom: var(--space-6);
+  /* Clear of the header above and of every screen's controls, which are at the bottom */
+  top: calc(72px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;

@@ -13,6 +13,9 @@ import { HomeScreen } from './HomeScreen';
 import { UnsupportedBrowser } from './UnsupportedBrowser';
 import { UpdateToast } from './UpdateToast';
 
+const PlayScreen = lazy(() =>
+  import('../play/PlayScreen').then((m) => ({ default: m.PlayScreen })),
+);
 const RecordingScreen = lazy(() =>
   import('../recording/RecordingScreen').then((m) => ({ default: m.RecordingScreen })),
 );
@@ -44,7 +47,8 @@ function AppRoutes() {
   return (
     <Suspense fallback={<RouteSpinner />}>
       <Routes>
-        <Route path="/" element={<HomeScreen />} />
+        <Route path="/" element={<PlayScreen />} />
+        <Route path="/studio" element={<HomeScreen />} />
         <Route path="/record" element={<RecordingScreen />} />
         <Route path="/review" element={<ClusterScreen />} />
         <Route path="/timeline" element={<TimelineScreen />} />

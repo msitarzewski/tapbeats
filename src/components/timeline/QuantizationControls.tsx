@@ -38,7 +38,7 @@ export function QuantizationControls() {
       <button
         className={styles.homeBtn}
         onClick={() => {
-          navigate('/');
+          navigate('/studio');
         }}
         aria-label="Back to Home"
       >

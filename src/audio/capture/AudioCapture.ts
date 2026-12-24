@@ -17,6 +17,14 @@ interface AudioCaptureEventMap {
 
 type EventCallback<T> = (data: T) => void;
 
+/** The worklet's last message: every onset it still held has been posted */
+interface StoppedMessage {
+  readonly type: 'stopped';
+}
+
+/** Give up waiting for the worklet's last onsets after this long */
+const DRAIN_TIMEOUT_MS = 150;
+
 export class AudioCapture {
   private readonly _config: AudioCaptureConfig;
   private _state: AudioCaptureState = 'idle';
@@ -25,6 +33,9 @@ export class AudioCapture {
   private _sourceNode: MediaStreamAudioSourceNode | null = null;
   private _workletNode: AudioWorkletNode | null = null;
   private _ownsContext = false;
+  private _drained: Promise<void> = Promise.resolve();
+  /** Changes with every start and stop, so that a start overtaken by a stop can tell */
+  private _attempt = 0;
 
   private readonly _listeners: {
     stateChange: Set<EventCallback<AudioCaptureState>>;
@@ -85,11 +96,13 @@ export class AudioCapture {
   async start(externalContext?: AudioContext): Promise<void> {
     if (this._state === 'active') return;
 
+    const attempt = ++this._attempt;
+    const isCancelled = (): boolean => attempt !== this._attempt;
     this._setState('requesting_permission');
 
     try {
       // Get microphone stream
-      this._stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: this._config.channelCount,
           echoCancellation: this._config.echoCancellation,
@@ -98,6 +111,12 @@ export class AudioCapture {
           sampleRate: this._config.sampleRate,
         },
       });
+
+      if (isCancelled()) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      this._stream = stream;
 
       // Create or use provided AudioContext
       if (externalContext !== undefined) {
@@ -111,30 +130,20 @@ export class AudioCapture {
       // Resume if suspended (required for user-gesture policy)
       if (this._audioContext.state === 'suspended') {
         await this._audioContext.resume();
+        if (isCancelled()) return;
       }
 
       // Load worklet
       await this._audioContext.audioWorklet.addModule('/worklets/tap-processor.js');
+      if (isCancelled()) return;
 
       // Create nodes
-      this._sourceNode = this._audioContext.createMediaStreamSource(this._stream);
+      this._sourceNode = this._audioContext.createMediaStreamSource(stream);
       this._workletNode = new AudioWorkletNode(this._audioContext, 'tap-processor');
 
       // Handle messages from worklet
       this._workletNode.port.onmessage = (event: MessageEvent<TapProcessorMessage>) => {
-        const msg = event.data;
-        if (msg.type === 'buffer') {
-          this._emit('buffer', msg.buffer);
-        } else if (msg.type === 'onset') {
-          const onsetEvent: OnsetEvent = {
-            timestamp: msg.timestamp,
-            strength: msg.strength,
-            snippetBuffer: msg.snippet,
-          };
-          this._emit('onset', onsetEvent);
-        } else if (msg.type === 'error') {
-          this._emitError('UNKNOWN', msg.message);
-        }
+        this._handleMessage(event.data);
       };
 
       // Connect: source → worklet (NOT to destination — we don't need playback)
@@ -142,20 +151,67 @@ export class AudioCapture {
 
       this._setState('active');
     } catch (err) {
-      this._handleStartError(err);
+      if (!isCancelled()) this._handleStartError(err);
     }
   }
 
   stop(): void {
+    this._attempt++;
+    if (this._state === 'requesting_permission') {
+      this._cleanup();
+      this._setState('idle');
+      return;
+    }
     if (this._state !== 'active') return;
 
-    // Signal worklet to stop
     if (this._workletNode !== null) {
+      this._drained = this._drain(this._workletNode.port);
       this._workletNode.port.postMessage({ type: 'stop' });
     }
 
-    this._cleanup();
+    this._cleanup(this._drained);
     this._setState('idle');
+  }
+
+  /**
+   * Resolves once the taps still ringing when stop() was called have been emitted.
+   * An onset is only posted when its audio is complete, so they arrive after stop().
+   */
+  whenDrained(): Promise<void> {
+    return this._drained;
+  }
+
+  private _handleMessage(msg: TapProcessorMessage): void {
+    if (msg.type === 'buffer') {
+      this._emit('buffer', msg.buffer);
+    } else if (msg.type === 'onset') {
+      const onsetEvent: OnsetEvent = {
+        timestamp: msg.timestamp,
+        strength: msg.strength,
+        snippetBuffer: msg.snippet,
+      };
+      this._emit('onset', onsetEvent);
+    } else if (msg.type === 'error') {
+      this._emitError('UNKNOWN', msg.message);
+    }
+  }
+
+  private _drain(port: MessagePort): Promise<void> {
+    return new Promise((resolve) => {
+      const finish = (): void => {
+        clearTimeout(timer);
+        port.onmessage = null;
+        resolve();
+      };
+      const timer = setTimeout(finish, DRAIN_TIMEOUT_MS);
+      port.onmessage = (event: MessageEvent<TapProcessorMessage | StoppedMessage>) => {
+        if (event.data.type === 'stopped') {
+          finish();
+        } else {
+          this._handleMessage(event.data);
+        }
+      };
+    });
   }
 
   updateSensitivity(params: SensitivityParams): void {
@@ -172,7 +228,8 @@ export class AudioCapture {
     this._listeners.onset.clear();
   }
 
-  private _cleanup(): void {
+  /** `drained` holds back closing our own context, which would kill the worklet mid-flush */
+  private _cleanup(drained: Promise<void> = Promise.resolve()): void {
     // Disconnect nodes
     if (this._sourceNode !== null) {
       this._sourceNode.disconnect();
@@ -180,7 +237,6 @@ export class AudioCapture {
     }
     if (this._workletNode !== null) {
       this._workletNode.disconnect();
-      this._workletNode.port.onmessage = null;
       this._workletNode = null;
     }
 
@@ -194,12 +250,16 @@ export class AudioCapture {
 
     // Close context if we own it
     if (this._audioContext !== null && this._ownsContext) {
-      void this._audioContext.close();
+      const context = this._audioContext;
+      void drained.then(() => context.close());
       this._audioContext = null;
     }
   }
 
   private _handleStartError(err: unknown): void {
+    if (this._workletNode !== null) {
+      this._workletNode.port.onmessage = null;
+    }
     this._cleanup();
 
     if (err instanceof DOMException) {
