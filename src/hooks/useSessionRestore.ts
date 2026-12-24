@@ -30,6 +30,8 @@ export function useSessionRestore(): { restoring: boolean } {
 
   useEffect(() => {
     let mounted = true;
+    // Read through a function: it can change during any await
+    const isMounted = () => mounted;
     const unsub = trackCurrentSession();
     const manager = new SessionManager();
 
@@ -40,6 +42,7 @@ export function useSessionRestore(): { restoring: boolean } {
       // Always refresh the session list
       await manager.refreshSessionList();
       await manager.refreshStorageInfo();
+      if (!isMounted()) return;
 
       const lastId = localStorage.getItem(LAST_SESSION_KEY);
       if (lastId !== null) {
@@ -47,10 +50,10 @@ export function useSessionRestore(): { restoring: boolean } {
           await manager.loadSession(lastId);
         } catch {
           // Session may have been deleted — clear stale reference
-          localStorage.removeItem(LAST_SESSION_KEY);
+          if (isMounted()) localStorage.removeItem(LAST_SESSION_KEY);
         }
       }
-      if (mounted) setRestoring(false);
+      if (isMounted()) setRestoring(false);
     };
 
     void restore();

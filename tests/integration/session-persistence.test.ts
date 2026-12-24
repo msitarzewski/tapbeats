@@ -162,6 +162,23 @@ describe('session persistence', () => {
     expect(localStorage.getItem('tapbeats-last-session')).toBe('last');
   });
 
+  it('stops restoring when the app is closed before the session list has loaded', async () => {
+    localStorage.setItem('tapbeats-last-session', 'some-session');
+    const load = vi.spyOn(SessionManager.prototype, 'loadSession').mockResolvedValue(undefined);
+    const listed = vi.spyOn(SessionManager.prototype, 'refreshStorageInfo');
+    act(() => {
+      root.render(createElement(RestoreHost));
+    });
+    leaveScreen();
+    await vi.waitFor(() => {
+      expect(listed).toHaveBeenCalled();
+    });
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(load).not.toHaveBeenCalled();
+    localStorage.removeItem('tapbeats-last-session');
+  });
+
   it('restoring an empty session leaves the recorder ready to record', async () => {
     await putSession({
       ...createMockSerializedSession('empty'),
