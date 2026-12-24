@@ -31,3 +31,7 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+
+# Rendered launch films, masters and audio stems (large; kept only on the machine that made them)
+art/film/out/
+art/film/masters/
