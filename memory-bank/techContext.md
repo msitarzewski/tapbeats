@@ -24,6 +24,11 @@
 
 **AudioContext rules**: Exactly ONE instance for the entire app. Created/resumed inside user gesture handler. Always read `ctx.sampleRate` (never hardcode 44100).
 
+### Play screen (2026-12-23)
+- **three.js 0.188** in its own lazy chunk (about 700 KB before compression). Playing works without it
+- Models in `public/models/*.glb` come from `art/blender/build_bodies.py`
+- No machine learning model: sounds are matched against the player's own examples, in the browser
+
 ## Testing Stack
 
 | Tool | Version | Purpose |

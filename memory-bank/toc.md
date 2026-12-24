@@ -25,6 +25,7 @@
 | [tasks/2026-03/README.md](./tasks/2026-03/README.md) | March 2026 monthly summary |
 | [tasks/2026-12/README.md](./tasks/2026-12/README.md) | December 2026 monthly summary |
 | [tasks/2026-12/231226_session-persistence.md](./tasks/2026-12/231226_session-persistence.md) | Session persistence fix |
+| [tasks/2026-12/231226_resonance.md](./tasks/2026-12/231226_resonance.md) | Play screen, instruments, layered loops |
 
 ## Quick Navigation
 

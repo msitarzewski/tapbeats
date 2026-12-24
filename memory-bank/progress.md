@@ -2,9 +2,9 @@
 
 ## Overall Status
 
-**Phase**: Milestone 9 complete, ready for launch preparation (M10).
+**Phase**: v1.0.0 live; Resonance (Play screen, instruments, layers) built, not deployed.
 **Target**: 12-week MVP delivery
-**Last Updated**: 2026-03-13
+**Last Updated**: 2026-12-23
 
 ---
 
@@ -153,6 +153,13 @@
 - **Status**: Complete, not yet merged or deployed
 - **Tests**: 616 passing (60 files, +11), typecheck, lint and build clean; record, edit and reload checked in Chromium on dev and production builds
 - **See**: [tasks/2026-12/231226_session-persistence.md](./tasks/2026-12/231226_session-persistence.md)
+
+### Resonance: Play Screen, Instruments, Layers (2026-12-23)
+- **Branch**: `feature/resonance`
+- Real-time answers in the sound of the tapped object, loop finding without a click, a band, pieces inside links
+- 3D plate with sand figures computed from the measured resonances (three.js, loaded lazily)
+- Taught instruments that ignore the noise around them; loops layered one instrument at a time
+- See `tasks/2026-12/231226_resonance.md`
 
 ## Next Up
 

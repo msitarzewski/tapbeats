@@ -228,6 +228,24 @@ Named exports require `.then(m => ({ default: m.NamedExport }))` wrapper for `Re
 
 **Z-index scale** (in `theme.css`): `--z-sticky: 10`, `--z-nav: 100`, `--z-transport: 100`, `--z-dropdown: 200`, `--z-overlay: 300`, `--z-modal: 400`, `--z-toast: 500`.
 
+## Live Playing Pattern (Resonance, 2026-12-23)
+
+The Play screen does not use the recording pipeline above. One `LiveSession` per screen owns everything:
+
+```
+listener.js (worklet) -> 'hit' in 3-6 ms -> VoiceClassifier.classify -> VoiceBank drum -> Mixer
+                      -> 'audio' ~0.2 s later -> learn() may correct the voice -> TapAnalyzer (worker)
+hits -> inferLoop -> LoopClock -> schedule: loop hits + band notes
+```
+
+- **Answer at once, correct later**: the first answer uses 12 attack bands; the recording has the last word
+- **Voices are finer than sounds**: `divide()` groups them, so the slider, joins and undo apply to earlier taps too
+- **The interface reads `liveStore` and calls `LiveSession`**. It never touches audio. The 3D stage is optional (`StageLink`)
+- **Teaching**: `Lesson` keeps everything heard; `findRepeated` works out the takes, the noise around them and rivals anew after each hit
+- **Layers**: a `Track` holds taps in unwrapped beats; `addLayer` folds them into the loop without that instrument. The loop is always rebuilt from the taps, never patched
+- **What the app plays reaches the mic**: echo canceller, `mayBeAnswer`/`isOwnEcho`, and closing the mic once a loop runs
+- **Kit** in localStorage `tapbeats-kit` (versioned, with `migrate`); a piece carries sounds as bodies, not names
+
 ## App State Machine
 
 ```

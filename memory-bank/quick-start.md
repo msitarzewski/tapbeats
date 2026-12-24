@@ -4,6 +4,14 @@
 
 TapBeats is an open-source, web-first application that transforms tapping on any surface into polished, looping drum beats. Users record themselves tapping, the app detects each hit, groups similar-sounding hits via unsupervised machine learning (k-means), lets the user assign real instrument samples to each group, quantizes timing to a musical grid, and plays it back as a seamless loop. The core innovation is "perform first, assign instruments later" -- no hardware or DAW experience required.
 
+## Play (2026-12-23, the start screen)
+
+```
++ -> repeat a sound -> Save -> Loop it -> play, stop -> it repeats -> Loop it on the next one
+```
+
+Code: `src/audio/live/LiveSession.ts` first, then `listen/`, `groove/`, `resonance/`, `band/`, and `src/stage/` for the 3D plate. Below is the Studio (`/studio`).
+
 ## Core Flow
 
 ```
@@ -72,7 +80,7 @@ memory-bank/        -- AI session context and project history
 
 ## Current Phase
 
-Milestone 1 (Project Scaffolding) **complete** on branch `milestone-1/scaffolding`. **Next: Milestone 2 (Audio Capture).**
+See `activeContext.md`.
 
 ## Key Files
 
