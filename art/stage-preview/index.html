@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stage preview</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #121214;
+        overflow: hidden;
+      }
+      [data-theme='light'] body {
+        background: #f8f8fa;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+      }
+      pre {
+        position: fixed;
+        left: 12px;
+        bottom: 8px;
+        margin: 0;
+        font:
+          11px ui-monospace,
+          monospace;
+        color: #888;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <pre id="info"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
