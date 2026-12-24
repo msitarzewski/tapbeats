@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { resolve, join } from 'path';
 
@@ -19,11 +20,14 @@ function collectFiles(dir: string, prefix: string, out: string[]): void {
 }
 
 function swManifestPlugin(): Plugin {
+  let distDir = resolve(__dirname, 'dist');
   return {
     name: 'sw-manifest',
     apply: 'build',
+    configResolved(config) {
+      distDir = resolve(config.root, config.build.outDir);
+    },
     closeBundle() {
-      const distDir = resolve(__dirname, 'dist');
       const swPath = resolve(distDir, 'sw.js');
 
       if (!existsSync(swPath)) return;
@@ -34,12 +38,13 @@ function swManifestPlugin(): Plugin {
       const assetsDir = resolve(distDir, 'assets');
       if (existsSync(assetsDir)) {
         for (const file of readdirSync(assetsDir)) {
-          assets.push(`/assets/${file}`);
+          // Source maps are for debugging; nobody should download megabytes of them to go offline
+          if (!file.endsWith('.map')) assets.push(`/assets/${file}`);
         }
       }
 
       // Include samples and worklets from public/
-      for (const dir of ['samples', 'worklets', 'fonts', 'icons']) {
+      for (const dir of ['samples', 'worklets', 'fonts', 'icons', 'models']) {
         const fullDir = resolve(distDir, dir);
         if (existsSync(fullDir)) {
           collectFiles(fullDir, `/${dir}`, assets);
@@ -47,10 +52,11 @@ function swManifestPlugin(): Plugin {
       }
 
       let swContent = readFileSync(swPath, 'utf-8');
-      swContent = swContent.replace(
-        'self.__PRECACHE_MANIFEST__ || []',
-        JSON.stringify(assets),
-      );
+      swContent = swContent.replace('self.__PRECACHE_MANIFEST__ || []', JSON.stringify(assets));
+      // Each build gets its own cache, so a waiting update never overwrites files in use
+      const hash = createHash('sha256');
+      for (const asset of assets) hash.update(asset).update(readFileSync(join(distDir, asset)));
+      swContent = swContent.replace('__BUILD_ID__', hash.digest('hex').slice(0, 12));
       writeFileSync(swPath, swContent);
     },
   };

@@ -183,3 +183,43 @@
 **Alternatives**: Manual sample mixing in Float32Array (rejected: would need to reimplement gain/mixing math, error-prone, no resampling support); Record real-time output via MediaRecorder (rejected: real-time speed, can't export faster than playback).
 **Consequences**: (+) Faithful reproduction of playback, reuses browser's audio mixing, handles sample rate conversion. (-) Requires creating a parallel audio graph, can't show real-time preview during export.
 **References**: `src/audio/export/renderMix.ts`, `src/audio/export/wavEncoder.ts`
+
+### 2026-12-23: Save sessions in one eagerly committed transaction
+**Status**: Approved
+**Context**: Saves used separate reads and writes. When the page closed partway through, the browser dropped the save.
+**Decision**: `putSessionWithAudio` queues the session and its audio in one transaction and calls `commit()` without waiting for events. `createdAt` comes from the in-memory session list, with a database read only as a fallback.
+**Alternatives**: Separate transactions, audio first (rejected: a production-build check lost the session on reload); a shorter debounce (rejected: narrows the gap without closing it).
+**Consequences**: (+) Session and audio can't be saved without each other; saves can finish while the page closes. (-) Every save rewrites all audio, which is slow for long recordings.
+**References**: `src/state/persistence/db.ts`, `tasks/2026-12/231226_session-persistence.md`
+
+### 2026-12-23: Play screen beside the Studio
+**Status**: Approved
+**Context**: The record, cluster, assign, quantize flow makes music only after several screens.
+**Decision**: A new start screen answers taps live in their own sound. The earlier flow moves to `/studio`, unchanged in purpose, with its own stores.
+**Alternatives**: Extending the recording pipeline (rejected: it works on finished recordings, not within milliseconds).
+**Consequences**: (+) Music from the first tap. (-) Two ways to do things; the Studio does not know taught instruments.
+**References**: `src/audio/live/LiveSession.ts`, `src/components/app/App.tsx`
+
+### 2026-12-23: Match against the player's examples, not a model
+**Status**: Approved
+**Context**: Running a language model in the browser (WebGPU) was suggested for sorting sounds into instruments.
+**Decision**: Compare short spectral descriptions with the player's own takes, each sound with a range learned from their spread.
+**Alternatives**: A model such as Qwen (rejected: large download, too slow for an answer within milliseconds, and not made for this).
+**Consequences**: (+) Instant, offline, a handful of examples is enough. (-) Two sounds that measure alike cannot be told apart; the player is told.
+**References**: `src/audio/listen/TaughtSounds.ts`
+
+### 2026-12-23: The player decides what is an instrument
+**Status**: Approved
+**Context**: Any noise could become an object, so finger rubbing on the way to a sound made several. Tuning thresholds could not fix this, as the app cannot know what was meant.
+**Decision**: Teach by repetition: the instrument is what stands out in each attempt and keeps returning; the rest is learned as noise. Once an instrument exists, only instruments are heard, unless the player asks for new sounds.
+**Alternatives**: Stricter thresholds (tried twice, not enough); marking odd takes for the player to remove (rejected: rubbing was in every take).
+**Consequences**: (+) Noises taken for the instrument 486 to 11 of 710 in simulation. (-) If the noise is as loud as the sound the wrong one may be picked, hence "Not this one, the other".
+**References**: `src/audio/listen/findRepeated.ts`, `src/state/kit.ts`
+
+### 2026-12-23: Layers repeat what was played
+**Status**: Approved
+**Context**: The player could not find how to get an instrument into the loop.
+**Decision**: "Loop it" on each instrument. It listens to that one only, replaces its part, takes over when the player stops, and closes the mic after a bar of silence. The part's length comes from the playing, and the loop grows to fit.
+**Alternatives**: Choosing a length first (rejected: one more thing to know); overdubbing into the old part (rejected: no way to correct a mistake).
+**Consequences**: (+) One button, no settings. (-) One step of undo; at most 16 beats.
+**References**: `src/audio/live/layers.ts`

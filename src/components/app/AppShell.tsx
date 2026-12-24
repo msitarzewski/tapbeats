@@ -13,14 +13,15 @@ interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   const { pathname } = useLocation();
-  const isTimeline = pathname === '/timeline';
+  const isPlay = pathname === '/';
+  const route = isPlay ? 'play' : pathname === '/timeline' ? 'timeline' : undefined;
 
   return (
-    <div className={styles.shell} data-route={isTimeline ? 'timeline' : undefined}>
+    <div className={styles.shell} data-route={route}>
       <a href="#main-content" className={styles.skipLink}>
         Skip to content
       </a>
-      <BottomNav />
+      {!isPlay && <BottomNav />}
       <main id="main-content" className={styles.main}>
         {children}
       </main>

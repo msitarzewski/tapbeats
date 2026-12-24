@@ -9,11 +9,17 @@ describe('App', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
 
+    const root = createRoot(container);
     act(() => {
-      createRoot(container).render(<App />);
+      root.render(<App />);
     });
 
     expect(container.innerHTML).not.toBe('');
+
+    // Otherwise lazy screens and session restore finish after the test environment is gone
+    act(() => {
+      root.unmount();
+    });
 
     document.body.removeChild(container);
   });

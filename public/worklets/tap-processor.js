@@ -45,6 +45,15 @@ class TapProcessorWorklet extends AudioWorkletProcessor {
     // Snippet buffer for onset posts (210ms at 44100: 10ms pre + 200ms post)
     self._snippetBuffer = new Float32Array(9261);
 
+    // Onsets still waiting for their 200ms of audio, oldest first (circular).
+    // Positions count samples since construction; ring index = position % 22050.
+    self._samplesWritten = 0;
+    self._pendingStart = new Float64Array(16);
+    self._pendingTimestamp = new Float64Array(16);
+    self._pendingStrength = new Float64Array(16);
+    self._pendingHead = 0;
+    self._pendingCount = 0;
+
     // Frame accumulation state
     self._hopCounter = 0;
     self._frameWriteIndex = 0;
@@ -78,6 +87,18 @@ class TapProcessorWorklet extends AudioWorkletProcessor {
       self._sinTable[i] = Math.sin(angle);
     }
 
+    // Attack gate. Spectral flux also rises when the modes of a ringing object beat against
+    // each other. A linear predictor foresees that ring but not a new tap, so an onset counts
+    // only if what the predictor missed has just jumped (same idea as listener.js).
+    self._predictorWeights = new Float32Array(24);
+    self._predictorPast = new Float32Array(48); // kept twice, so 24 are always contiguous
+    self._predictorIndex = 0;
+    self._predictorEnergy = 0;
+    self._surpriseSum = 0;
+    self._surpriseCount = 0;
+    self._surprisePeak = 0;
+    self._attackPosition = -1;
+
     // State flags
     self._stopped = false;
     self._lastOnsetTime = -Infinity;
@@ -92,7 +113,12 @@ class TapProcessorWorklet extends AudioWorkletProcessor {
       var data = event.data;
       if (!data) return;
       if (data.type === 'stop') {
+        if (self._stopped) return;
         self._stopped = true;
+        while (self._pendingCount > 0) {
+          self._postOldestOnset();
+        }
+        self.port.postMessage({ type: 'stopped' });
       } else if (data.type === 'updateSensitivity') {
         var params = data.params;
         if (params) {
@@ -164,6 +190,17 @@ class TapProcessorWorklet extends AudioWorkletProcessor {
         );
         this._waveformWriteIndex = 0;
       }
+    }
+
+    this._trackAttacks(channelData);
+    this._samplesWritten += chunkLen;
+
+    // Post onsets whose 200ms of audio have now been captured
+    while (
+      this._pendingCount > 0 &&
+      this._samplesWritten >= this._pendingStart[this._pendingHead] + 9261
+    ) {
+      this._postOldestOnset();
     }
 
     // Advance hop counter
@@ -251,39 +288,22 @@ class TapProcessorWorklet extends AudioWorkletProcessor {
       }
       rmsEnergy = Math.sqrt(rmsEnergy / 1024);
 
-      if (flux > threshold && flux > 0.5 && rmsEnergy > 0.01 && timeSinceLastOnset >= this._minInterOnsetMs) {
-        // Extract snippet from ring buffer
-        // 441 samples before (10ms) + 8820 samples after (200ms) = 9261 total
-        var preSamples = 441;
-        var totalSnippetLen = 9261;
-        var snippetStart = this._ringWriteIndex - preSamples;
-        if (snippetStart < 0) {
-          snippetStart += 22050;
+      // The attack must still be inside the analysed frame, and not have been reported yet
+      var hasAttack =
+        this._attackPosition >= 0 && this._samplesWritten - this._attackPosition < 1024;
+
+      if (hasAttack && flux > threshold && flux > 0.5 && rmsEnergy > 0.01 && timeSinceLastOnset >= this._minInterOnsetMs) {
+        // Queue it: the 200ms after the onset have not been recorded yet
+        if (this._pendingCount === 16) {
+          this._postOldestOnset();
         }
+        var slot = (this._pendingHead + this._pendingCount) % 16;
+        this._pendingStart[slot] = this._samplesWritten - 441;
+        this._pendingTimestamp[slot] = currentTime;
+        this._pendingStrength[slot] = flux / threshold;
+        this._pendingCount++;
 
-        for (k = 0; k < totalSnippetLen; k++) {
-          var readIdx = snippetStart + k;
-          if (readIdx >= 22050) {
-            readIdx -= 22050;
-          }
-          this._snippetBuffer[k] = this._ringBuffer[readIdx];
-        }
-
-        // Post onset with transferable snippet
-        var snippetCopy = this._snippetBuffer.buffer.slice(0);
-        this.port.postMessage(
-          {
-            type: 'onset',
-            timestamp: currentTime,
-            strength: flux / threshold,
-            snippet: new Float32Array(snippetCopy)
-          },
-          [snippetCopy]
-        );
-
-        // Re-allocate snippet buffer (previous was transferred)
-        this._snippetBuffer = new Float32Array(9261);
-
+        this._attackPosition = -1;
         this._lastOnsetTime = nowMs;
       }
 
@@ -303,6 +323,73 @@ class TapProcessorWorklet extends AudioWorkletProcessor {
     }
 
     return true;
+  }
+
+  /**
+   * Note where the signal departs from what its own past predicts (normalised LMS, order 24):
+   * 64 samples whose surprise exceeds three times that of the ~16ms before.
+   */
+  _trackAttacks(samples) {
+    var weights = this._predictorWeights;
+    var past = this._predictorPast;
+    var i, k, x, guess, error, step, oldest, at, energy;
+
+    for (i = 0; i < samples.length; i++) {
+      x = samples[i];
+      at = this._predictorIndex;
+      guess = 0;
+      for (k = 0; k < 24; k++) guess += weights[k] * past[at + k];
+      error = x - guess;
+      step = (0.5 * error) / (this._predictorEnergy + 1e-7);
+      for (k = 0; k < 24; k++) weights[k] += step * past[at + k];
+      oldest = past[at];
+      this._predictorEnergy = Math.max(0, this._predictorEnergy + x * x - oldest * oldest);
+      past[at] = x;
+      past[at + 24] = x;
+      this._predictorIndex = at === 23 ? 0 : at + 1;
+
+      this._surpriseSum += error * error;
+      if (++this._surpriseCount === 64) {
+        energy = this._surpriseSum / 64;
+        if (energy > 3 * this._surprisePeak + 1e-9) {
+          this._attackPosition = this._samplesWritten + i;
+        }
+        // exp(-64 / (0.016 * 44100))
+        this._surprisePeak = Math.max(energy, this._surprisePeak * 0.913);
+        this._surpriseSum = 0;
+        this._surpriseCount = 0;
+      }
+    }
+  }
+
+  /**
+   * Post the oldest queued onset: 441 samples before it (10ms) + 8820 after (200ms).
+   * Audio that was never captured (stopped early, or before the start) stays silent.
+   */
+  _postOldestOnset() {
+    var slot = this._pendingHead;
+    var start = this._pendingStart[slot];
+    var k, position;
+
+    for (k = 0; k < 9261; k++) {
+      position = start + k;
+      this._snippetBuffer[k] =
+        position >= 0 && position < this._samplesWritten ? this._ringBuffer[position % 22050] : 0;
+    }
+
+    var snippetCopy = this._snippetBuffer.buffer.slice(0);
+    this.port.postMessage(
+      {
+        type: 'onset',
+        timestamp: this._pendingTimestamp[slot],
+        strength: this._pendingStrength[slot],
+        snippet: new Float32Array(snippetCopy)
+      },
+      [snippetCopy]
+    );
+
+    this._pendingHead = (slot + 1) % 16;
+    this._pendingCount--;
   }
 
   _performFFT(real, imag) {

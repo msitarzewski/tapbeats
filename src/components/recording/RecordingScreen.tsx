@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useAudioCapture } from '@/hooks/useAudioCapture';
 import { useProcessing } from '@/hooks/useProcessing';
+import { SessionManager } from '@/state/persistence/SessionManager';
 
 import { HitFlash } from './HitFlash';
 import { LiveWaveform } from './LiveWaveform';
@@ -23,12 +24,13 @@ export function RecordingScreen() {
 
   useProcessing(44100);
 
-  // Navigate away when processing completes
+  // Navigate away when processing completes. While the prompt is up, 'complete' belongs to an
+  // earlier recording, and the player came here to make another
   useEffect(() => {
-    if (status === 'complete') {
+    if (status === 'complete' && !showPrePrompt) {
       navigate('/review');
     }
-  }, [status, navigate]);
+  }, [status, showPrePrompt, navigate]);
 
   const handleStop = useCallback(() => {
     stopRecording();
@@ -39,15 +41,23 @@ export function RecordingScreen() {
   }, [startRecording]);
 
   const handlePermissionConfirm = useCallback(() => {
-    setShowPrePrompt(false);
-    void startRecording();
-  }, [startRecording]);
+    new SessionManager().startNewSession().then(
+      () => {
+        setShowPrePrompt(false);
+        void startRecording();
+      },
+      () => {
+        // The timeline still has the recording, and shows that it could not be saved
+        navigate('/timeline');
+      },
+    );
+  }, [startRecording, navigate]);
 
   if (error !== null && error.code === 'PERMISSION_DENIED') {
     return <PermissionDenied onRetry={handleRetry} />;
   }
 
-  if (showPrePrompt && status === 'idle') {
+  if (showPrePrompt && (status === 'idle' || status === 'complete')) {
     return (
       <div className={styles.screen}>
         <MicPermissionOverlay onConfirm={handlePermissionConfirm} />

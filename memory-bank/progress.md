@@ -2,9 +2,9 @@
 
 ## Overall Status
 
-**Phase**: Milestone 9 complete, ready for launch preparation (M10).
+**Phase**: v1.0.0 live; Resonance (Play screen, instruments, layers) built, not deployed.
 **Target**: 12-week MVP delivery
-**Last Updated**: 2026-03-13
+**Last Updated**: 2026-12-23
 
 ---
 
@@ -130,7 +130,7 @@
 
 ### Post-Launch: Navigation + Session Persistence + Playback Fixes (2026-03-13)
 - **Branch**: `feature/app-navigation` (from `fix/qa-touchups`)
-- **Status**: In progress — navigation working, session persistence partially working, playback fixes applied
+- **Status**: Merged (PRs #4 and #5)
 - **New files**: `src/components/navigation/BottomNav.tsx` + CSS, `src/components/navigation/RouteAnnouncer.tsx`, `src/hooks/useSessionRestore.ts`
 - **Modified files**: `Icon.tsx` (+3 icons), `theme.css` (z-index + nav tokens), `AppShell.tsx` + CSS (nav + route-aware padding), `QuantizationControls.tsx` + CSS (home button), `TransportBar.module.css` (z-index token), `App.tsx` (AppRoutes + session restore), `HomeScreen.tsx` (New Session button), `TimelineScreen.tsx` (auto-session ID), `SessionCard.module.css` (opacity fix), `useQuantizedPlayback.ts` (first hit fix), `quantizeHits.ts` (normalize to beat 1), `useSessionRestore.ts` (eager PlaybackEngine init), `ClusterScreen.module.css` + `RecordingHeader.module.css` + `SettingsScreen.module.css` (hide back buttons on desktop)
 - **Key features**:
@@ -141,18 +141,33 @@
   - Hit time normalization (first hit at beat 1)
   - New Session button resets all stores
   - Auto-session ID creation on timeline entry
-- **Known issue**: Auto-save captures empty state — session ID created before stores populate. Needs timing fix.
+- **Known issue at merge**: sessions did not survive a reload. Fixed 2026-12-23, see below.
 - **Key decisions**:
   - Settings excluded from nav tabs (low-frequency destination)
   - Tab bar hides on timeline mobile (transport bar conflict)
   - PlaybackEngine init moved from per-screen to app startup
   - Z-index scale formalized in theme tokens
 
+### Session Persistence Fix (2026-12-23)
+- **Branch**: `fix/session-persistence` (from `main`)
+- **Status**: Complete, not yet merged or deployed
+- **Tests**: 616 passing (60 files, +11), typecheck, lint and build clean; record, edit and reload checked in Chromium on dev and production builds
+- **See**: [tasks/2026-12/231226_session-persistence.md](./tasks/2026-12/231226_session-persistence.md)
+
+### Resonance: Play Screen, Instruments, Layers (2026-12-23)
+- **Branch**: `feature/resonance`
+- Real-time answers in the sound of the tapped object, loop finding without a click, a band, pieces inside links
+- 3D plate with sand figures computed from the measured resonances (three.js, loaded lazily)
+- Taught instruments that ignore the noise around them; loops layered one instrument at a time
+- See `tasks/2026-12/231226_resonance.md`
+
 ## Next Up
 
 | Priority | Item | Reference |
 |----------|------|-----------|
-| 1 | Visual QA for navigation | Chrome DevTools MCP at mobile + desktop breakpoints |
+| 1 | Merge and deploy the session persistence fix | `fix/session-persistence` |
+| 2 | Stop the service worker reloading the page mid-recording | `src/utils/serviceWorkerRegistration.ts` |
+| 3 | Visual QA for navigation | Chrome DevTools MCP at mobile + desktop breakpoints |
 
 ---
 

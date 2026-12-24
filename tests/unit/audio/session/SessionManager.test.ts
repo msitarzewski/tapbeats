@@ -167,7 +167,11 @@ describe('SessionManager', () => {
       vi.useFakeTimers();
 
       useSessionStore.getState().setCurrentSession('auto-test', 'Auto');
-      useRecordingStore.setState({ _onsets: [], _onsetTimestamps: [] });
+      useRecordingStore.setState({
+        status: 'complete',
+        _onsets: [createMockHit(0, 0.8)],
+        _onsetTimestamps: [0],
+      });
 
       manager.startAutoSave();
 

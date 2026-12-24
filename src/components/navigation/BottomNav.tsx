@@ -5,7 +5,8 @@ import { Icon } from '@/components/shared/Icon';
 import styles from './BottomNav.module.css';
 
 const TABS = [
-  { to: '/', label: 'Home', icon: 'home' as const },
+  { to: '/', label: 'Play', icon: 'play' as const },
+  { to: '/studio', label: 'Studio', icon: 'home' as const },
   { to: '/record', label: 'Record', icon: 'mic' as const },
   { to: '/review', label: 'Review', icon: 'layers' as const },
   { to: '/timeline', label: 'Timeline', icon: 'music' as const },
@@ -22,6 +23,7 @@ export function BottomNav() {
           key={to}
           to={to}
           end={to === '/'}
+          aria-label={label}
           className={({ isActive }) =>
             [styles.link, isActive ? styles.active : ''].filter(Boolean).join(' ')
           }

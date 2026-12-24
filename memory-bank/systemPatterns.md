@@ -140,7 +140,7 @@ Seven independent **Zustand store slices**, each created with `create()`. No com
 
 **Restore order**: Reset all stores → recording (onsets + ring buffer from blobs) → cluster (setClustering + assignments) → quantization (hits + config) → timeline (track configs + volume). Order matters because `setClustering` clears `instrumentAssignments`.
 
-**SessionManager**: Orchestrates save/load/delete/rename operations. Auto-save via store subscriptions (cluster, quantization, timeline) with 2s debounce. Manages session list refresh and storage quota tracking.
+**SessionManager**: Orchestrates save/load/delete/rename operations. Auto-save via store subscriptions (cluster, quantization, timeline, session name) with 2s debounce; new recordings save at once, and pending changes save when the screen unmounts or the page is hidden. Session and audio are written in one eagerly committed transaction (`putSessionWithAudio`). `quantizationCurrent` records whether saved hits match the clusters, so reopening the timeline re-quantizes only when needed. Manages session list refresh and storage quota tracking.
 
 **Settings persistence**: `settingsStore` uses Zustand `persist` middleware with `createJSONStorage(() => localStorage)`. Separate from IndexedDB — simple key-value settings don't warrant async storage.
 
@@ -227,6 +227,24 @@ Named exports require `.then(m => ({ default: m.NamedExport }))` wrapper for `Re
 **RouteAnnouncer** (`src/components/navigation/RouteAnnouncer.tsx`): `aria-live="polite"` region announces route changes for screen readers.
 
 **Z-index scale** (in `theme.css`): `--z-sticky: 10`, `--z-nav: 100`, `--z-transport: 100`, `--z-dropdown: 200`, `--z-overlay: 300`, `--z-modal: 400`, `--z-toast: 500`.
+
+## Live Playing Pattern (Resonance, 2026-12-23)
+
+The Play screen does not use the recording pipeline above. One `LiveSession` per screen owns everything:
+
+```
+listener.js (worklet) -> 'hit' in 3-6 ms -> VoiceClassifier.classify -> VoiceBank drum -> Mixer
+                      -> 'audio' ~0.2 s later -> learn() may correct the voice -> TapAnalyzer (worker)
+hits -> inferLoop -> LoopClock -> schedule: loop hits + band notes
+```
+
+- **Answer at once, correct later**: the first answer uses 12 attack bands; the recording has the last word
+- **Voices are finer than sounds**: `divide()` groups them, so the slider, joins and undo apply to earlier taps too
+- **The interface reads `liveStore` and calls `LiveSession`**. It never touches audio. The 3D stage is optional (`StageLink`)
+- **Teaching**: `Lesson` keeps everything heard; `findRepeated` works out the takes, the noise around them and rivals anew after each hit
+- **Layers**: a `Track` holds taps in unwrapped beats; `addLayer` folds them into the loop without that instrument. The loop is always rebuilt from the taps, never patched
+- **What the app plays reaches the mic**: echo canceller, `mayBeAnswer`/`isOwnEcho`, and closing the mic once a loop runs
+- **Kit** in localStorage `tapbeats-kit` (versioned, with `migrate`); a piece carries sounds as bodies, not names
 
 ## App State Machine
 

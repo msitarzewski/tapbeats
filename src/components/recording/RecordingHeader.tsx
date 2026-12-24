@@ -16,7 +16,7 @@ export function RecordingHeader({ onStop }: RecordingHeaderProps) {
 
   const handleBack = useCallback(() => {
     onStop();
-    navigate('/');
+    navigate('/studio');
   }, [onStop, navigate]);
 
   return (

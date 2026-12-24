@@ -14,6 +14,8 @@ TapBeats envisions a world where the barrier between rhythmic impulse and musica
 
 TapBeats makes it effortless for anyone to turn everyday tapping into polished, shareable beats by capturing acoustic gestures, intelligently clustering distinct sounds, mapping them to real instrument samples, and quantizing the timing -- all in a web browser, with no accounts, no downloads, and no musical training required.
 
+**2027 (from 2026-12-23):** the thing you tap *is* the instrument. TapBeats answers in its own sound as you play, learns the sounds you teach it, keeps your loop going and plays along. The flow below lives on as the Studio.
+
 ## Core Value Proposition
 
 TapBeats turns the sounds you already make -- tapping on tables, cups, your chest, anything -- into real music in seconds.

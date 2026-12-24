@@ -5,6 +5,7 @@ import { useAutoSave } from '@/hooks/useAutoSave';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useQuantizedPlayback } from '@/hooks/useQuantizedPlayback';
 import { useClusterStore } from '@/state/clusterStore';
+import { hasSessionContent } from '@/state/persistence/SessionManager';
 import { useQuantizationStore } from '@/state/quantizationStore';
 import { useSessionStore } from '@/state/sessionStore';
 import { useTimelineStore } from '@/state/timelineStore';
@@ -33,6 +34,12 @@ export function TimelineScreen() {
 
   const sessionManager = useAutoSave();
 
+  const handleSave = () => {
+    if (hasSessionContent()) {
+      void sessionManager.saveSession();
+    }
+  };
+
   useKeyboardShortcuts({
     isPlaying,
     isLooping,
@@ -40,9 +47,7 @@ export function TimelineScreen() {
     pause,
     stop,
     toggleLoop,
-    onSave: () => {
-      void sessionManager.saveSession();
-    },
+    onSave: handleSave,
     onExport: () => {
       setShowExportModal(true);
     },
@@ -51,48 +56,34 @@ export function TimelineScreen() {
   useEffect(() => {
     const engine = PlaybackEngine.getInstance();
     void engine.init().then(() => {
-      useQuantizationStore.getState().detectAndSetBpm();
+      useQuantizationStore.getState().ensureQuantized();
     });
-
-    // Auto-create a session ID if there isn't one yet, so auto-save works
-    const { currentSessionId } = useSessionStore.getState();
-    if (currentSessionId === null) {
-      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      useSessionStore.getState().setCurrentSession(id, 'Untitled Beat');
-    }
   }, []);
 
   // Initialize track configs when clusters/instruments change
   useEffect(() => {
-    const { clusters, instrumentAssignments } = useClusterStore.getState();
-    const trackIds = clusters
-      .filter((c) => {
-        const inst = instrumentAssignments[c.id];
-        return inst !== undefined && inst !== 'skip';
-      })
-      .map((c) => c.id);
-
-    if (trackIds.length > 0) {
-      initTracks(trackIds);
-    }
-
-    return useClusterStore.subscribe((s) => {
-      const ids = s.clusters
+    const syncTracks = () => {
+      const { clusters, instrumentAssignments } = useClusterStore.getState();
+      const ids = clusters
         .filter((c) => {
-          const inst = s.instrumentAssignments[c.id];
+          const inst = instrumentAssignments[c.id];
           return inst !== undefined && inst !== 'skip';
         })
         .map((c) => c.id);
 
-      if (ids.length > 0) {
+      // Same tracks as before: keep their mute, solo and volume settings
+      const { trackConfigs } = useTimelineStore.getState();
+      const unchanged =
+        ids.length === trackConfigs.length && ids.every((id, i) => trackConfigs[i]?.trackId === id);
+
+      if (ids.length > 0 && !unchanged) {
         initTracks(ids);
       }
-    });
-  }, [initTracks]);
+    };
 
-  const handleSave = () => {
-    void sessionManager.saveSession();
-  };
+    syncTracks();
+    return useClusterStore.subscribe(syncTracks);
+  }, [initTracks]);
 
   const handleSessionNameChange = (name: string) => {
     useSessionStore.getState().setCurrentSessionName(name);

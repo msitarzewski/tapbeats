@@ -30,6 +30,25 @@ describe('AudioCapture', () => {
     capture.dispose();
   });
 
+  it.each(['stop', 'dispose'] as const)(
+    'lets go of a microphone granted after %s',
+    async (leave) => {
+      let grant: (stream: MediaStream) => void = vi.fn();
+      vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockReturnValue(
+        new Promise((resolve) => {
+          grant = resolve;
+        }),
+      );
+      const starting = capture.start();
+      capture[leave]();
+      grant(mockMedia.stream as unknown as MediaStream);
+      await starting;
+      expect(mockMedia.track.stop).toHaveBeenCalled();
+      expect(capture.state).toBe('idle');
+      expect(globalThis.AudioWorkletNode).not.toHaveBeenCalled();
+    },
+  );
+
   describe('initial state', () => {
     it('starts in idle state', () => {
       expect(capture.state).toBe('idle');
@@ -197,6 +216,44 @@ describe('AudioCapture', () => {
       // Should not throw
       capture.stop();
       expect(capture.state).toBe('idle');
+    });
+  });
+
+  describe('whenDrained()', () => {
+    const onset = {
+      type: 'onset',
+      timestamp: 1,
+      strength: 0.5,
+      snippet: new Float32Array(4),
+    };
+    const post = (data: unknown): void => {
+      mockWorkletNode.port.onmessage?.(new MessageEvent('message', { data }));
+    };
+
+    it('still emits the tap that was ringing when stop() was called', async () => {
+      const onsets = vi.fn();
+      capture.on('onset', onsets);
+      await capture.start();
+
+      capture.stop();
+      post(onset);
+      post({ type: 'stopped' });
+      await capture.whenDrained();
+
+      expect(onsets).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not wait forever for a worklet that never answers', async () => {
+      await capture.start();
+      vi.useFakeTimers();
+      try {
+        capture.stop();
+        const drained = capture.whenDrained();
+        await vi.advanceTimersByTimeAsync(200);
+        await expect(drained).resolves.toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

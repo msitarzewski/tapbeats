@@ -45,6 +45,12 @@ Key configuration: `vitest.config.ts` -- globals enabled, setup file at `src/tes
 - Partial strength (interpolated), zero strength (identity), auto-BPM detection
 - Benchmark: mean deviation < 3ms for 16th note grid at 120 BPM
 
+### Live listening (2026-12-23)
+- `tests/unit/audio/listen/simulate.ts` renders objects, rooms and speaker leakage, and runs the real worklet on them. Seeded
+- `tests/fixtures/real-taps.txt`: measurements of 240 real taps (no audio). Check any change to matching against it
+- Measure both the instant answer and the final one: a wrong instant answer is audible even if corrected later
+- By hand: `npx vite --config tests/browser/vite.config.mjs` runs the app with a simulated microphone and silent speakers
+
 ## Integration Testing
 
 - **Audio pipeline end-to-end**: capture buffer -> onset detection -> feature extraction -> clustering. Verify two distinct synthetic sounds cluster into k=2 groups.

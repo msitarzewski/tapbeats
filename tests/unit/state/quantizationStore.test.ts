@@ -121,6 +121,30 @@ describe('quantizationStore', () => {
     expect(state.bpmResult?.bpm).toBe(120);
   });
 
+  it.each([
+    { bpm: 100, beats: [0, 1, 1.5, 2, 2.5, 3, 3.5] },
+    { bpm: 90, beats: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5] },
+    { bpm: 118, beats: [0, 0.75, 1, 2, 2.5, 3] },
+  ])('reads a groove of eighths and sixteenths at $bpm, not double', ({ bpm, beats }) => {
+    // Bass on 1 and 3, a snare on 2 and 4, something light in between
+    const voice = (beat: number) => (beat % 1 !== 0 ? 2 : beat % 2 === 0 ? 0 : 1);
+    const all = [0, 1, 2, 3].flatMap((bar) => beats.map((beat) => bar * 4 + beat));
+    all.forEach((beat, i) => {
+      useRecordingStore.getState().addOnset({
+        onset: {
+          timestamp: 1.3 + (beat * 60) / bpm + ((i % 3) - 1) * 0.006,
+          strength: beat % 1 === 0 ? 0.9 : 0.5,
+          snippetBuffer: null,
+        },
+        features: null,
+      });
+    });
+    useClusterStore.setState({ assignments: all.map((beat) => voice(beat % 4)) });
+
+    useQuantizationStore.getState().detectAndSetBpm();
+    expect(Math.abs(useQuantizationStore.getState().bpm - bpm)).toBeLessThan(1.5);
+  });
+
   it('detectAndSetBpm does not override manual BPM', () => {
     seedRecordingStore(16, 100);
     useQuantizationStore.getState().setBpm(140);

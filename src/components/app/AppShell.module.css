@@ -18,6 +18,12 @@
   padding-bottom: 0;
 }
 
+/* Play: the stage fills the whole window */
+.shell[data-route="play"] .main {
+  padding: 0;
+  margin-left: 0;
+}
+
 .skipLink {
   position: absolute;
   left: -9999px;
@@ -44,5 +50,10 @@
 
   .shell[data-route="timeline"] .main {
     padding: 0;
+  }
+
+  .shell[data-route="play"] .main {
+    padding: 0;
+    margin-left: 0;
   }
 }

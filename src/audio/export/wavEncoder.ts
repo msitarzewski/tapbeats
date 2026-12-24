@@ -1,7 +1,15 @@
+/** The parts of an AudioBuffer the encoder reads, so plain sample arrays can be encoded too */
+export interface WavSource {
+  readonly numberOfChannels: number;
+  readonly sampleRate: number;
+  readonly length: number;
+  getChannelData(channel: number): Float32Array;
+}
+
 /**
- * Encode an AudioBuffer as a stereo 16-bit PCM WAV file (RIFF format).
+ * Encode an AudioBuffer (or anything shaped like one) as a stereo 16-bit PCM WAV file (RIFF format).
  */
-export function encodeWav(buffer: AudioBuffer): Blob {
+export function encodeWav(buffer: WavSource): Blob {
   const numChannels = buffer.numberOfChannels;
   const sampleRate = buffer.sampleRate;
   const length = buffer.length;

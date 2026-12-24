@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 
 import '@/styles/global.css';
 import { App } from '@/components/app/App';
-import { registerServiceWorker } from '@/utils/serviceWorkerRegistration';
 
 // Expose Zustand stores on window in dev mode for Chrome DevTools testing
 if (import.meta.env.DEV) {
@@ -38,8 +37,3 @@ createRoot(rootElement).render(
     <App />
   </StrictMode>,
 );
-
-// Register service worker in production
-if (!import.meta.env.DEV) {
-  registerServiceWorker();
-}

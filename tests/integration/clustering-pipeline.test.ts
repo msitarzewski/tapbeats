@@ -50,6 +50,14 @@ describe('clustering pipeline integration', () => {
     expect(result.clusterCount).toBe(1);
   });
 
+  it('sorts the same recording the same way every time', () => {
+    const rng = seededRng(3);
+    const points = generateClusterPoints(new Array<number>(12).fill(5), 40, 3, rng);
+    const hits = createMockDetectedHits([points]);
+    const first = runClustering(hits);
+    for (let i = 0; i < 10; i++) expect(runClustering(hits)).toEqual(first);
+  });
+
   it('handles 100 hits without error', () => {
     const rng = seededRng(42);
     const center1 = new Array<number>(12).fill(0);

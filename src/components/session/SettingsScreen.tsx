@@ -5,6 +5,7 @@ import { Button } from '@/components/shared/Button';
 import { Icon } from '@/components/shared/Icon';
 import { Modal } from '@/components/shared/Modal';
 import { clearAllData } from '@/state/persistence/db';
+import { resetWorkingStores } from '@/state/persistence/serialization';
 import { useSessionStore } from '@/state/sessionStore';
 import { useSettingsStore } from '@/state/settingsStore';
 import type { SensitivityLevel } from '@/types/audio';
@@ -44,6 +45,7 @@ export function SettingsScreen() {
 
   const handleClearAll = () => {
     void clearAllData().then(() => {
+      resetWorkingStores();
       useSessionStore.getState().setSessions([]);
       useSessionStore.getState().setCurrentSession(null, 'Untitled Beat');
       setShowClearConfirm(false);
@@ -56,7 +58,7 @@ export function SettingsScreen() {
         <button
           className={styles.backBtn}
           onClick={() => {
-            navigate('/');
+            navigate('/studio');
           }}
           aria-label="Back to home"
         >
@@ -188,7 +190,7 @@ export function SettingsScreen() {
             style={{ color: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' }}
             onClick={() => {
               useSettingsStore.getState().setHasSeenOnboarding(false);
-              navigate('/');
+              navigate('/studio');
             }}
           >
             Replay

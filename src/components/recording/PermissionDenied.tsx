@@ -14,7 +14,7 @@ export function PermissionDenied({ onRetry }: PermissionDeniedProps) {
   const navigate = useNavigate();
 
   const handleGoBack = useCallback(() => {
-    navigate('/');
+    navigate('/studio');
   }, [navigate]);
 
   return (
