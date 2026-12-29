@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { hearsOnlyKit, useKitStore } from '@/state/kit';
+import { useKitStore } from '@/state/kit';
 
 const instrument = {
   id: 'a',
@@ -16,31 +16,19 @@ async function open(stored: unknown): Promise<void> {
 }
 
 beforeEach(() => {
-  useKitStore.setState({ instruments: [], only: null });
+  useKitStore.setState({ instruments: [] });
 });
 
 describe('the kit', () => {
-  it('keeps the instruments of an earlier version, whose switch was off unasked', async () => {
-    await open({ state: { instruments: [instrument], only: false }, version: 0 });
+  it.each([0, 1])('keeps instruments stored by version %i, without its switch', async (version) => {
+    await open({ state: { instruments: [instrument], only: false }, version });
     expect(useKitStore.getState().instruments).toHaveLength(1);
-    expect(hearsOnlyKit(useKitStore.getState())).toBe(true);
-  });
-
-  it('remembers what the player chose', async () => {
-    await open({ state: { instruments: [instrument], only: false }, version: 1 });
-    expect(hearsOnlyKit(useKitStore.getState())).toBe(false);
-  });
-
-  it('hears everything again when the last instrument goes', async () => {
-    await open({ state: { instruments: [instrument], only: true }, version: 1 });
-    useKitStore.getState().remove('a');
-    expect(hearsOnlyKit(useKitStore.getState())).toBe(false);
-    expect(useKitStore.getState().only).toBeNull();
+    expect(useKitStore.getState()).not.toHaveProperty('only');
   });
 
   it('leaves out instruments with damaged noises', async () => {
     const damaged = { ...instrument, around: [null] };
-    await open({ state: { instruments: [damaged], only: null }, version: 1 });
+    await open({ state: { instruments: [damaged] }, version: 1 });
     expect(useKitStore.getState().instruments).toHaveLength(0);
   });
 });

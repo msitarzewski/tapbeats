@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Icon } from '@/components/shared/Icon';
-import { hearsOnlyKit, useKitStore } from '@/state/kit';
+import { useKitStore } from '@/state/kit';
 import { useLiveStore } from '@/state/liveStore';
 import { useSettingsStore } from '@/state/settingsStore';
 import { shelveDraft, writeDraft } from '@/state/shelf';
@@ -44,8 +44,6 @@ export function PlayScreen() {
   const live = useLiveStore();
   const soundDetail = useSettingsStore((s) => s.soundDetail);
   const instruments = useKitStore((s) => s.instruments);
-  const onlyKit = useKitStore(hearsOnlyKit);
-  const setOnly = useKitStore((s) => s.setOnly);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [demo, setDemo] = useState(0);
 
@@ -132,8 +130,15 @@ export function PlayScreen() {
     session?.setParts(parts.includes(part) ? parts.filter((p) => p !== part) : [...parts, part]);
   };
 
+  const teach = (voiceId: number | null) => {
+    setSheet(null);
+    void session?.teach(voiceId);
+  };
+
+  // Only taught sounds are heard, so without any the first thing to do is to teach one
   const listen = () => {
-    void session?.listen();
+    if (instruments.length === 0) teach(null);
+    else void session?.listen();
   };
 
   const startOver = () => {
@@ -144,11 +149,6 @@ export function PlayScreen() {
   };
 
   const nameOf = (voiceId: number) => instruments.find((i) => i.id === live.kit.get(voiceId))?.name;
-
-  const teach = (voiceId: number | null) => {
-    setSheet(null);
-    void session?.teach(voiceId);
-  };
 
   const tags = (
     <InstrumentTags
@@ -316,7 +316,8 @@ export function PlayScreen() {
                   disabled={session === null || phase === 'starting'}
                   onClick={listen}
                 >
-                  <Icon name="mic" size={20} /> Listen
+                  <Icon name="mic" size={20} />{' '}
+                  {instruments.length === 0 ? 'Teach it a sound' : 'Listen'}
                 </button>
                 <button
                   type="button"
@@ -331,18 +332,6 @@ export function PlayScreen() {
             {live.micOpen && live.recording === null && (
               <button type="button" className={styles.quiet} onClick={() => session?.closeMic()}>
                 <Icon name="mic-off" size={18} /> Stop listening
-              </button>
-            )}
-            {instruments.length > 0 && live.recording === null && (
-              <button
-                type="button"
-                className={styles.chip}
-                aria-pressed={!onlyKit}
-                onClick={() => {
-                  setOnly(!onlyKit);
-                }}
-              >
-                Hear new sounds
               </button>
             )}
           </div>

@@ -23,17 +23,10 @@ export interface Instrument {
 
 interface KitState {
   readonly instruments: readonly Instrument[];
-  /** Hear nothing but the kit; null until the player says, see hearsOnlyKit() */
-  readonly only: boolean | null;
   /** Adds or replaces by id. Returns false when the kit is full. */
   keep: (instrument: Instrument) => boolean;
   remove: (id: string) => void;
-  setOnly: (only: boolean) => void;
 }
-
-/** Whoever has taught a sound has said what they want to be heard */
-export const hearsOnlyKit = ({ instruments, only }: Pick<KitState, 'instruments' | 'only'>) =>
-  instruments.length > 0 && (only ?? true);
 
 const isTakes = (value: unknown): value is Take[] =>
   Array.isArray(value) &&
@@ -85,7 +78,6 @@ export const useKitStore = create<KitState>()(
   persist(
     (set, get) => ({
       instruments: [],
-      only: null,
       keep: (instrument) => {
         const { instruments } = get();
         const isKnown = instruments.some((i) => i.id === instrument.id);
@@ -99,30 +91,22 @@ export const useKitStore = create<KitState>()(
         return true;
       },
       remove: (id) => {
-        const instruments = get().instruments.filter((i) => i.id !== id);
-        set(instruments.length > 0 ? { instruments } : { instruments, only: null });
-      },
-      setOnly: (only) => {
-        set({ only });
+        set({ instruments: get().instruments.filter((i) => i.id !== id) });
       },
     }),
     {
       name: 'tapbeats-kit',
       version: 1,
-      // Off was where the switch stood before anyone touched it
-      migrate: (stored) => {
-        const { instruments, only } = (stored ?? {}) as Partial<KitState>;
-        return { instruments: instruments ?? [], only: only === true ? true : null };
-      },
+      // Earlier versions also kept a switch for hearing untaught sounds; merge leaves it behind
+      migrate: (stored) => stored,
       storage: createJSONStorage(() => storage),
-      partialize: ({ instruments, only }) => ({ instruments, only }),
+      partialize: ({ instruments }) => ({ instruments }),
       merge: (stored, current) => {
-        const { instruments, only } = (stored ?? {}) as Partial<KitState>;
+        const { instruments } = (stored ?? {}) as Partial<KitState>;
         const usable = Array.isArray(instruments) ? instruments.filter(isInstrument) : [];
         return {
           ...current,
           instruments: usable.slice(0, MAX_KIT),
-          only: typeof only === 'boolean' && usable.length > 0 ? only : null,
         };
       },
     },

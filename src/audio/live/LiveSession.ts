@@ -10,7 +10,7 @@ import type { Take } from '@/audio/listen/TaughtSounds';
 import { MAX_ECHO, NO_VOICE, VoiceClassifier } from '@/audio/listen/VoiceClassifier';
 import type { ClassifierState } from '@/audio/listen/VoiceClassifier';
 import { canonicalPiece, MAX_HITS } from '@/share/codec';
-import { hearsOnlyKit, MAX_KIT, MAX_TAKES, useKitStore } from '@/state/kit';
+import { MAX_KIT, MAX_TAKES, useKitStore } from '@/state/kit';
 import type { Instrument } from '@/state/kit';
 import { useLiveStore } from '@/state/liveStore';
 import type { LiveState } from '@/state/liveStore';
@@ -211,7 +211,11 @@ export class LiveSession {
   private readonly visuals = new Set<ReturnType<typeof setTimeout>>();
   private disposed = false;
 
-  constructor(private readonly options: { stream?: MediaStream } = {}) {
+  /**
+   * Only taught sounds are heard: a room is never silent, and speech alone sets off several hits
+   * a second. `hearsUntaught` is not offered anywhere in the app.
+   */
+  constructor(private readonly options: { stream?: MediaStream; hearsUntaught?: boolean } = {}) {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.mixer = new Mixer(this.ctx);
     this.bank = new VoiceBank(this.ctx);
@@ -929,7 +933,7 @@ export class LiveSession {
   private readonly followKit = (): void => {
     if (this.disposed) return;
     const { instruments } = useKitStore.getState();
-    const only = hearsOnlyKit(useKitStore.getState());
+    const only = this.options.hearsUntaught !== true;
     for (const id of this.kitVoices.keys()) {
       if (!instruments.some((i) => i.id === id)) this.kitVoices.delete(id);
     }

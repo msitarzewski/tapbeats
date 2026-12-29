@@ -319,7 +319,7 @@ export class VoiceClassifier {
   /** The sounds the player has taught. With `only`, every other sound is answered NO_VOICE. */
   teach(sounds: readonly Taught[], only: boolean): void {
     this.taught.set(sounds);
-    this.onlyTaught = only && sounds.length > 0;
+    this.onlyTaught = only;
   }
 
   /** LiveHit.attack of a tap whose recording has not been learned from yet */

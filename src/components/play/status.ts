@@ -35,13 +35,13 @@ export function statusText(
   if (s.error === 'MIC_DENIED') {
     return {
       headline: 'The microphone is blocked',
-      detail: 'Allow it in your browser’s site settings, then press Listen again.',
+      detail: 'Allow it in your browser’s site settings, then try again.',
     };
   }
   if (s.error === 'MIC_MISSING') {
     return {
       headline: 'No microphone found',
-      detail: 'Connect one and press Listen, or play one of our objects.',
+      detail: 'Connect one and try again, or hear an example.',
     };
   }
   if (s.error === 'AUDIO_FAILED') {
@@ -79,14 +79,14 @@ export function statusText(
   if (s.phase === 'idle') {
     return {
       headline: 'Tap something.',
-      detail: 'Your desk, a mug, the window. TapBeats learns how it rings and makes it a band.',
+      detail: 'Your desk, a mug, the window. Teach TapBeats that one sound. It ignores the rest.',
     };
   }
   if (s.phase === 'listening') {
     if (s.heard === 0 && s.strange >= STRANGE_HITS) {
       return {
         headline: 'I don’t know that sound.',
-        detail: 'Press + to teach it to me, or let me hear new sounds too.',
+        detail: 'Press + to teach it to me.',
       };
     }
     if (s.heard === 0 && s.kit.size > 0) {
@@ -127,7 +127,7 @@ export function statusText(
   if (s.micOpen) {
     return {
       headline: 'Tap along.',
-      detail: 'Your taps play over the loop. Headphones keep the mic from hearing the band.',
+      detail: 'Your instruments play over the loop. Headphones keep the mic from hearing the band.',
     };
   }
   if (s.source === 'example') {

@@ -50,7 +50,7 @@ export function LessonPanel({
   micOpen,
   error,
 }: LessonPanelProps) {
-  const { instruments, only, setOnly } = useKitStore();
+  const instruments = useKitStore((s) => s.instruments);
   const known = instruments.find((i) => i.id === lesson.instrumentId);
   const [name, setName] = useState(known?.name ?? '');
   const trapRef = useFocusTrap(true);
@@ -225,17 +225,6 @@ export function LessonPanel({
               </button>
             ))}
           </div>
-
-          <label className={styles.only}>
-            <input
-              type="checkbox"
-              checked={only ?? true}
-              onChange={(e) => {
-                setOnly(e.target.checked);
-              }}
-            />
-            Hear only my instruments
-          </label>
 
           <div className={styles.item}>
             <button type="submit" className={styles.main} disabled={!isReady}>
