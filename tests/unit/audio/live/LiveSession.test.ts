@@ -82,7 +82,7 @@ beforeEach(() => {
   io.hear.clear();
   io.micOpen = false;
   state().reset();
-  useKitStore.setState({ instruments: [], only: false });
+  useKitStore.setState({ instruments: [] });
   useSettingsStore.getState().reset();
   ctx = Object.assign(createMockAudioContext(), {
     currentTime: 10,
@@ -97,7 +97,7 @@ beforeEach(() => {
     'AudioContext',
     vi.fn(() => ctx),
   );
-  session = new LiveSession();
+  session = new LiveSession({ hearsUntaught: true });
 });
 
 describe('starting and stopping', () => {
@@ -441,7 +441,7 @@ describe('teaching an instrument', () => {
 
     session.dispose();
     state().reset();
-    session = new LiveSession();
+    session = new LiveSession({ hearsUntaught: true });
     expect(state().voices).toHaveLength(1);
     await session.listen();
     make(3, 605, 4);
@@ -449,17 +449,6 @@ describe('teaching an instrument', () => {
     expect(state().voices).toHaveLength(2);
     expect(state().voices.map((v) => v.id)).toContain(voiceOf('Pop'));
     expect(state().heard).toBe(5);
-  });
-
-  it('ignores every other sound when asked to', async () => {
-    await teach('Pop', 600, 4);
-    useKitStore.getState().setOnly(true);
-    await session.listen();
-    make(4, 5000, 10);
-    expect(state()).toMatchObject({ heard: 0 });
-    expect(state().voices).toHaveLength(1);
-    make(2, 600, 4);
-    expect(state().heard).toBe(2);
   });
 
   /** A soft rub, then the sound itself, a few times */
@@ -502,26 +491,32 @@ describe('teaching an instrument', () => {
     expect(state().lesson?.takes.map((t) => t.velocity)).toEqual([0.8, 0.8, 0.8, 0.8, 0.8]);
   });
 
-  it('listens for nothing but the kit once there is one, until told otherwise', async () => {
-    useKitStore.setState({ only: null });
+  it('hears nothing at all until something is taught, and then only that', async () => {
+    session.dispose();
+    state().reset();
+    session = new LiveSession();
     await session.listen();
-    make(4, 5000, 10);
-    expect(state().voices).toHaveLength(1);
+    make(8, 5000, 10);
+    make(8, 600, 4);
+    expect(state()).toMatchObject({ heard: 0, loop: null });
+    expect(state().voices).toHaveLength(0);
     await teach('Pop', 600, 4);
-    // What had turned up by itself is gone
-    expect(state().voices.map((v) => v.id)).toEqual([voiceOf('Pop')]);
-    expect(state()).toMatchObject({ heard: 0, strange: 0 });
     make(5, 5000, 10);
-    expect(state()).toMatchObject({ heard: 0, strange: 5 });
-    expect(state().voices).toHaveLength(1);
-    make(1, 600, 4);
-    expect(state()).toMatchObject({ heard: 1, strange: 0 });
-    useKitStore.getState().setOnly(false);
-    make(4, 5000, 10);
-    expect(state().voices).toHaveLength(2);
-    useKitStore.getState().setOnly(true);
-    expect(state().voices).toHaveLength(1);
-    expect(state().heard).toBe(1);
+    expect(state()).toMatchObject({ heard: 0 });
+    expect(state().voices.map((v) => v.id)).toEqual([voiceOf('Pop')]);
+    make(2, 600, 4);
+    expect(state()).toMatchObject({ heard: 2 });
+  });
+
+  it('adds nothing untaught to a piece that was opened', async () => {
+    session.dispose();
+    state().reset();
+    session = new LiveSession();
+    session.load(piece, 'example');
+    await session.listen();
+    make(6, 5000, 10);
+    expect(state().extraHits).toBe(0);
+    expect(state().voices).toHaveLength(piece.voices.length);
   });
 
   it('turns a sound that is already on the plate into an instrument', async () => {
